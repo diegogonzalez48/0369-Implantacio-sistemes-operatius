@@ -101,6 +101,7 @@ falla "vigila.sh torna 1" env DISC_MAX=1 ./rendiment/vigila.sh
 echo "== Auditoria"
 cp auditoria/50-empresa.rules /etc/audit/rules.d/
 systemctl restart auditd || true
+sleep 5                                   # en reiniciar, les regles es treuen i es tornen a posar en segon pla
 va "regles carregades" bash -c 'augenrules --load; test "$(auditctl -l | grep -c key=)" -ge 8'
 # L'auid es fixa en iniciar la sessió: es posa a mà, com fa pam_loginuid.
 sessio() { bash -c "echo $(id -u "$1") > /proc/self/loginuid && exec runuser -u $1 -- bash -c \"$2\""; }
