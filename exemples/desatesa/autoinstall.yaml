@@ -1,0 +1,30 @@
+#cloud-config
+# Resposta per a una instal·lació desatesa d'Ubuntu Server 26.04.
+# La contrasenya és un resum: genera'l amb «openssl passwd -6» i no publiquis mai aquest fitxer amb el de debò.
+autoinstall:
+  version: 1
+  locale: ca_ES.UTF-8
+  keyboard:
+    layout: es
+    variant: cat
+  timezone: Europe/Madrid
+  identity:
+    hostname: srv02
+    username: administra
+    password: "$6$CANVIA-HO$POSA-AQUI-EL-RESUM"
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - "ssh-ed25519 POSA-AQUI-LA-TEVA-CLAU-PUBLICA administra@pc01"
+  storage:
+    layout:
+      name: lvm
+      sizing-policy: scaled        # deixa espai lliure al grup de volums
+  packages:
+    - chrony
+    - unattended-upgrades
+  updates: security
+  late-commands:
+    - echo "Instal·lat amb autoinstall el $(date -I)" > /target/etc/empresa-origen
+  shutdown: reboot

@@ -1,0 +1,10 @@
+2026-11-02T08:01:12 srv-biblio sshd[811]: Accepted publickey for marta from 192.0.2.10 port 50112
+2026-11-02T08:14:40 srv-biblio sshd[840]: Failed password for invalid user admin from 203.0.113.50 port 40211
+2026-11-02T08:14:43 srv-biblio sshd[840]: Failed password for invalid user admin from 203.0.113.50 port 40213
+2026-11-02T08:14:47 srv-biblio sshd[842]: Failed password for root from 203.0.113.50 port 40217
+2026-11-02T08:14:51 srv-biblio sshd[842]: Failed password for root from 203.0.113.50 port 40219
+2026-11-02T08:14:55 srv-biblio sshd[845]: Failed password for marta from 203.0.113.50 port 40225
+2026-11-02T09:30:02 srv-biblio sshd[901]: Failed password for joan from 192.0.2.11 port 50220
+2026-11-02T09:30:09 srv-biblio sshd[901]: Accepted password for joan from 192.0.2.11 port 50220
+2026-11-02T10:02:33 srv-biblio sudo[950]: joan : command not allowed ; TTY=pts/1 ; PWD=/home/joan ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+2026-11-02T10:05:10 srv-biblio sudo[966]: marta : TTY=pts/0 ; PWD=/home/marta ; USER=root ; COMMAND=/usr/bin/systemctl restart cataleg

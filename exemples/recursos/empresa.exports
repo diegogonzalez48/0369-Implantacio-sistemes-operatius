@@ -1,0 +1,3 @@
+# /etc/exports.d/empresa.exports
+/srv/dades/comu   10.10.10.0/24(rw,sync,no_subtree_check,root_squash)
+/srv/dades/vendes 10.10.10.102(ro,sync,no_subtree_check,all_squash)

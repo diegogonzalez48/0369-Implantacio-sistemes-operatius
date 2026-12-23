@@ -1,0 +1,10 @@
+# /etc/systemd/system/vigila.timer
+[Unit]
+Description=Cada 5 minuts, comprova els llindars
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

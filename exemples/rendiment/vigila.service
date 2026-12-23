@@ -1,0 +1,9 @@
+# /etc/systemd/system/vigila.service
+[Unit]
+Description=Comprova els llindars de rendiment
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vigila.sh
+# 1 vol dir «hi ha alertes»: no és una fallada del servei.
+SuccessExitStatus=1

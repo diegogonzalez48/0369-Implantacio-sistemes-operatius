@@ -1,0 +1,79 @@
+name: Exemples dels apunts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  linux:
+    name: Linux (Ubuntu 26.04)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Els paquets de la mateixa distribució que fa servir l'alumnat.
+      - run: >-
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends
+          acl shellcheck yamllint libxml2-utils libpam-pwquality cracklib-runtime mdadm lvm2 quota xfsprogs
+          samba samba-ad-dc samba-ad-provision samba-vfs-modules smbclient krb5-user ldb-tools winbind bind9-host
+          nfs-kernel-server auditd openssl
+
+      - run: shellcheck exemples/*/*.sh && shellcheck -S warning eines/*.sh
+
+      - run: xmllint --noout exemples/desatesa/autounattend.xml && yamllint -d relaxed exemples/desatesa/autoinstall.yaml
+
+      - run: python3 eines/prova.py
+
+      # Comptes, RAID, còpies, permisos, Samba, NFS, auditoria i domini, en aquest runner d'un sol ús.
+      - run: sudo PROVES_DESTRUCTIVES=si eines/prova_sistema.sh
+
+  windows:
+    name: Windows Server 2025
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: PSScriptAnalyzer
+        run: |
+          $r = Get-ChildItem exemples -Recurse -Include *.ps1 |
+            ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Error, Warning -ExcludeRule PSReviewUnusedParameter }
+          $r | Format-Table Severity, RuleName, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 200
+          if ($r) { exit 1 }
+
+      # Els guions de domini necessiten un controlador: aquí només s'analitzen.
+      - name: Comptes locals
+        run: |
+          function Read-Host { ConvertTo-SecureString 'Prova-de-fum-2026!' -AsPlainText -Force }
+          .\exemples\usuaris\Alta-Usuaris.ps1 -Csv exemples\usuaris\usuaris.csv
+          .\exemples\usuaris\Alta-Usuaris.ps1 -Csv exemples\usuaris\usuaris.csv -Verbose
+          if (@(Get-LocalGroupMember vendes).Count -ne 2) { throw 'Vendes ha de tenir dos membres.' }
+
+      - name: Auditoria i línia de base
+        run: |
+          New-Item C:\prova -ItemType Directory | Out-Null
+          .\exemples\auditoria\Auditoria.ps1 -Carpeta C:\prova
+          if (@((Get-Acl C:\prova -Audit).Audit).Count -lt 1) { throw 'La carpeta no té cap SACL.' }
+          .\exemples\rendiment\Linia-Base.ps1
+          logman.exe start LiniaBase
+          Start-Sleep 20
+          logman.exe stop LiniaBase
+          if (-not (Get-ChildItem C:\PerfLogs -Recurse -Filter *.blg)) { throw 'No hi ha cap registre.' }

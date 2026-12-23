@@ -1,0 +1,16 @@
+## /etc/audit/rules.d/50-empresa.rules
+## Comptes i privilegis
+-a always,exit -F arch=b64 -F path=/etc/passwd -F perm=wa -F key=comptes
+-a always,exit -F arch=b64 -F path=/etc/shadow -F perm=wa -F key=comptes
+-a always,exit -F arch=b64 -F path=/etc/group -F perm=wa -F key=comptes
+-a always,exit -F arch=b64 -F path=/etc/sudoers -F perm=wa -F key=privilegis
+-a always,exit -F arch=b64 -F dir=/etc/sudoers.d -F perm=wa -F key=privilegis
+
+## Accessos denegats a usuaris. Sense «-F dir=/srv/dades»: si l'aturen a la carpeta, el nucli no arriba
+## a saber quin fitxer volia, i una regla amb directori no registraria res.
+## statx: el «cat» d'Ubuntu 26.04 (escrit en Rust) pregunta pel fitxer abans d'obrir-lo, i ja falla aquí.
+-a always,exit -F arch=b64 -S open,openat,openat2,statx,truncate,unlinkat -F exit=-EACCES -F auid>=1000 -F auid!=unset -F key=denegat
+-a always,exit -F arch=b64 -S open,openat,openat2,statx,truncate,unlinkat -F exit=-EPERM -F auid>=1000 -F auid!=unset -F key=denegat
+
+## Fitxers esborrats o reanomenats
+-a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat,renameat2 -F dir=/srv/dades -F auid>=1000 -F auid!=unset -F key=esborrat

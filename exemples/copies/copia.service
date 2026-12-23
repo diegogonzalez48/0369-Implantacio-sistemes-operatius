@@ -1,0 +1,10 @@
+# /etc/systemd/system/copia.service
+[Unit]
+Description=Còpia de seguretat de /srv/dades
+RequiresMountsFor=/copies
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/copia.sh
+Nice=10
+IOSchedulingClass=idle

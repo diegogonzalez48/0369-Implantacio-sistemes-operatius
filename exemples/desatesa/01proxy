@@ -1,0 +1,2 @@
+// /etc/apt/apt.conf.d/01proxy: els paquets es demanen a la memòria cau de srv01
+Acquire::http::Proxy "http://srv01.empresa.lab:3142";
