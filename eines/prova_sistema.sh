@@ -101,6 +101,7 @@ falla "vigila.sh torna 1" env DISC_MAX=1 ./rendiment/vigila.sh
 echo "== Auditoria"
 cp auditoria/50-empresa.rules /etc/audit/rules.d/
 systemctl restart auditd || true
+sleep 5                                   # en reiniciar, les regles es treuen i es tornen a posar en segon pla
 va "regles carregades" bash -c 'augenrules --load; test "$(auditctl -l | grep -c key=)" -ge 8'
 # L'auid es fixa en iniciar la sessió: es posa a mà, com fa pam_loginuid.
 sessio() { bash -c "echo $(id -u "$1") > /proc/self/loginuid && exec runuser -u $1 -- bash -c \"$2\""; }
@@ -112,7 +113,6 @@ va "denegat a la carpeta" bash -c 'ausearch --input-logs -k denegat --format tex
 va "denegat al fitxer" bash -c 'ausearch --input-logs -k denegat --format text | grep -q "aroca unsuccessfully.*oferta.txt"'
 va "esborrat" bash -c 'ausearch --input-logs -k esborrat --format text | grep -q "bserra.*nou.txt"'
 
-echo "-- diag audit"; ausearch --input-logs -k denegat -i | tail -25; auditctl -s; id aroca; getfacl -p /srv/dades/vendes/oferta.txt; sessio aroca 'id; echo x >> /srv/dades/vendes/oferta.txt; echo rc=$?'
 echo "== Domini amb Samba"
 systemctl stop smbd nmbd winbind 2> /dev/null
 mv /var/lib/samba /var/lib/samba.vell && mkdir -p /var/lib/samba/{private,sysvol} && chmod 700 /var/lib/samba/private
@@ -135,7 +135,6 @@ falla "bloquejat" ad "$C-y"
 samba-tool user unlock bserra > /dev/null 2>&1
 va "desbloquejat al domini" ad "$C-y"
 
-echo "-- diag samba"; hostname; pgrep -af 'samba|winbind|smbd' | head -20; wbinfo -p; wbinfo -i bserra; journalctl -u samba-ad-dc --no-pager | tail -40; tail -20 /var/log/samba/log.winbindd /var/log/samba/log.smbd; ls -la /run/samba /var/lib/samba; cat /etc/nsswitch.conf | head -12; getent passwd bserra
 echo
 echo "$n proves, $dolents errors"
 exit $((dolents > 0))

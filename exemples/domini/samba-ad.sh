@@ -10,6 +10,7 @@ csv=${1:?falta el fitxer CSV}
 [[ ! -e /var/lib/samba/private/sam.ldb ]] || { echo "Aquí ja hi ha un domini." >&2; exit 1; }
 
 systemctl disable --now smbd nmbd winbind 2> /dev/null || true
+net cache flush          # si ja feia de servidor de fitxers, recorda identitats que al domini no valen
 [[ ! -e /etc/samba/smb.conf ]] || mv /etc/samba/smb.conf /etc/samba/smb.conf.original
 samba-tool domain provision --realm=EMPRESA.LAB --domain=EMPRESA --server-role=dc \
     --dns-backend=SAMBA_INTERNAL --adminpass="Aa1$(openssl rand -hex 12)" > /root/provisio.log 2>&1 ||
