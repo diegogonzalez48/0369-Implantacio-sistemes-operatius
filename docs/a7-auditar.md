@@ -71,7 +71,8 @@ $subcategories = [ordered]@{
     '{0CCE922F-69AE-11D9-BED3-505054503030}' = 'success', 'failure'   # Canvi de la directiva d'auditoria
 }
 foreach ($guid in $subcategories.Keys) {
-    $opcions = $subcategories[$guid] | ForEach-Object { "/${_}:enable" }
+    # @(...): amb una sola opció, sense això seria un text i @opcions el passaria lletra per lletra.
+    $opcions = @($subcategories[$guid] | ForEach-Object { "/${_}:enable" })
     auditpol.exe /set /subcategory:$guid @opcions | Out-Null
     if ($LASTEXITCODE) { throw "auditpol ha fallat amb $guid" }
 }
