@@ -349,6 +349,138 @@ Cada cel·la s'ha de provar, **també les buides**. I la fila de Direcció plant
 | **UNC** | Ruta de xarxa: `\\servidor\recurs` |
 | **LAPS** | Gestió automàtica de les contrasenyes d'administrador local |
 
+## Aprofundiment
+
+### Les dues portes, comprovades
+
+Dues comparticions de Samba apunten a la mateixa carpeta, una de lectura i l'altra d'escriptura. Una tercera, d'escriptura, apunta a una carpeta on el grup només pot llegir. L'Anna és del grup; l'Oriol, no.
+
+| Compartició | Carpeta (grup) | Anna llegeix | Anna escriu | Oriol |
+| --- | --- | --- | --- | --- |
+| Lectura | `rwx` | Sí | **Accés denegat** | Accés denegat |
+| Escriptura | `rwx` | Sí | Sí | Accés denegat |
+| Escriptura | `r-x` | Sí | **Accés denegat** | Accés denegat |
+
+La primera i la tercera fila donen el **mateix missatge** per dos motius diferents. Per saber quina porta tanca, es prova al mateix servidor: si allà pot escriure, el que limita és la compartició.
+
+I l'Oriol, que té usuari i contrasenya vàlids, no passa enlloc encara que la compartició digui «escriptura»: el nucli comprova els seus permisos com si fos assegut davant del servidor.
+
+### Esborrar el que no es pot modificar
+
+En un directori on tothom pot escriure hi ha un fitxer de `root` amb permisos `444`, de només lectura. Un usuari qualsevol fa `rm -f` i **desapareix**. El permís del fitxer protegeix el contingut; el del directori, els noms.
+
+El mateix en un directori amb el bit *sticky* (`1777`), i encara que el fitxer sigui `666`:
+
+```text
+rm: cannot remove 't/r': Operation not permitted
+```
+
+### El grup dels fitxers nous
+
+La Marta crea un fitxer en dues carpetes del grup `fons`:
+
+| Permisos de la carpeta | El fitxer nou és del grup | Els companys hi poden entrar? |
+| --- | --- | --- |
+| `770` | `marta` | **No** |
+| `2770`, amb setgid | `fons` | Sí, si la umask ho permet |
+
+És la causa del clàssic «els fitxers que crea la Marta no els pot obrir ningú». El setgid resol el **grup**; perquè a més hi puguin **escriure**, cal una ACL per defecte o una umask `007`.
+
+### Copiar, moure i crear no hereten igual
+
+Una carpeta d'equip amb una ACL per defecte que dona `rwx` al grup `adm`. Hi arriben tres fitxers: un de copiat i un de mogut, tots dos amb permisos `600` a l'origen, i un de creat allà mateix.
+
+<!-- prova -->
+```bash
+$ mkdir equip privat && setfacl -m d:g:adm:rwx equip && (umask 077; echo a > privat/copiat; echo b > privat/mogut)
+$ cp privat/copiat equip/ && mv privat/mogut equip/ && (umask 022; echo c > equip/creat)
+$ for f in copiat mogut creat; do echo "$f: $(getfacl -cE equip/$f | grep -E 'adm|mask' | paste -sd' ')"; done
+copiat: group:adm:rwx mask::---
+mogut:
+creat: group:adm:rwx mask::rw-
+```
+
+- **Creat allà:** hereta la llista i el grup hi pot llegir i escriure.
+- **Copiat:** té l'entrada, però `cp` ha respectat el `600` de l'origen i la **màscara** ha quedat a zero. Sembla que hi tinguin accés i no en tenen.
+- **Mogut:** dins del mateix volum només canvia de nom, i conserva els permisos d'abans. No ha heretat res.
+
+Es corregeix amb `setfacl -R -m g:adm:rwX,m::rwX equip`. La `X` majúscula dona l'execució només als directoris. I si `mv` creua a un altre volum, en realitat copia i esborra: el resultat pot ser diferent segons on fos el fitxer.
+
+### Quina directiva guanya? Un cas complet
+
+El PC014 és a `OU=Sales,OU=Equips`. La Marta és a `OU=Cataleg,OU=Usuaris`.
+
+| GPO | Enllaçada a | Part | Què diu |
+| --- | --- | --- | --- |
+| A | Domini, **forçada** | Equip | Tallafoc activat |
+| B | `Equips` | Equip | Tallafoc desactivat; bloqueig de pantalla als 10 minuts |
+| C | `Sales` | Equip | Bloqueig als 3 minuts |
+| D | `Cataleg` | Usuari | Unitat `F:` cap al fons |
+| E | `Sales` | Usuari | Sense tauler de control |
+
+Resultat quan la Marta seu al PC014:
+
+- **Tallafoc activat**: A és forçada i passa per sobre de B.
+- **Bloqueig als 3 minuts**: C s'aplica després de B.
+- **Unitat `F:`**: D, perquè segueix la persona.
+- **El tauler de control, disponible**: E és configuració d'**usuari** enllaçada on només hi ha **equips**. No li arriba a ningú.
+
+Si a `Sales` s'activa el **processament en bucle**, E sí que s'aplica. En mode *combinar*, la Marta rep D i E; en mode *substituir*, només E, i perd la unitat `F:`.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| Llegeix per la xarxa i no pot desar | Una de les dues portes | Provar al servidor mateix |
+| Tothom del grup hi entra menys un | Denegació explícita, o no ha tornat a entrar | *Accés efectiu*, `whoami /groups` |
+| `getfacl` diu `rwx` i no pot escriure | La màscara | Buscar-hi `#effective` |
+| Per NFS, els fitxers són d'algú altre | UID diferents als dos equips | `id` a tots dos costats |
+| La directiva no surt a `gpresult` | OU equivocada, o part d'usuari i d'equip confoses | Moure l'objecte i `gpupdate` |
+| Surt com a **denegada** | Filtre de seguretat o WMI | El motiu és al mateix informe |
+
+## Exercicis resolts
+
+??? example "1. La Marta és de `catalogadors` i de `becaris`. A la carpeta `fons`: `catalogadors`, Modificar, heretat; `becaris`, Denegar escriptura, **heretat**; `marta`, Escriptura, **explícit**. Pot escriure?"
+    **Sí.** L'ordre és: denegacions explícites (cap), permisos explícits (`marta`, Escriptura: concedit). Windows s'atura aquí, i la denegació heretada no s'arriba a mirar.
+
+    És el cas que trenca la regla simplificada «denegar sempre guanya». Un permís explícit passa per davant d'una denegació heretada. I també ensenya per què la llista està mal feta: hi ha un permís donat a una **persona**. D'aquí a un any, ningú no
+    recordarà per què existeix.
+
+??? example "2. Llegeix aquest `/etc/exports` i troba-hi els errors."
+    ```text
+    /srv/fons     192.0.2.0/24(ro,sync) 192.0.2.15(rw,sync,no_root_squash)
+    /srv/nomines  192.0.2.30 (rw,sync)
+    /srv/tmp      *(rw,sync)
+    ```
+
+    - **Línia 1:** `no_root_squash` permet que qui sigui `root` a `192.0.2.15` ho sigui sobre els fitxers del servidor. Fora.
+    - **Línia 2:** hi ha un **espai** abans del parèntesi. `192.0.2.30` rep les opcions per defecte, de lectura, i **tothom** rep `rw` sobre les nòmines. És l'error greu.
+    - **Línia 3:** qualsevol equip que hi arribi hi pot escriure. Com a mínim, limitar-ho a la xarxa.
+
+    I un problema de fons: sense `sec=krb5p`, el control és per adreça i per UID, i les nòmines viatgen sense xifrar. Després de corregir-ho, `exportfs -ra` i revisar amb `exportfs -v`, que ensenya el que el servidor ha entès.
+
+??? example "3. Tradueix a Linux: a la carpeta `fons`, `catalogadors` modifica, `direccio` llegeix i la resta no hi entra. Els fitxers nous han de funcionar igual."
+    ```bash
+    $ sudo chgrp catalogadors /srv/fons
+    $ sudo chmod 2770 /srv/fons
+    $ sudo setfacl -m g:direccio:rx,d:g::rwx,d:g:direccio:rx,d:o::- /srv/fons
+    ```
+
+    - `2770`: el grup hi pot fer de tot, la resta res, i els fitxers nous són del grup.
+    - `g:direccio:rx`: l'accés d'avui.
+    - Les entrades `d:`: el que heretaran els nous. Sense, Direcció veuria la carpeta però no els fitxers que s'hi creïn.
+
+    Es prova amb els tres perfils, i sobretot el que ha de **fallar**: `sudo -u joan ls /srv/fons` ha de dir que no.
+
+??? example "4. Els tècnics de l'aula han de poder restablir contrasenyes de l'alumnat, però no del professorat. Com ho delegues i com ho proves?"
+    1. L'alumnat ha de ser en una **OU pròpia**: `OU=Alumnat,OU=Usuaris`. La delegació es fa sobre l'OU, no sobre un grup d'usuaris.
+    2. Crear el grup `DEL_contrasenyes_alumnat`, amb els tècnics.
+    3. Assistent de delegació sobre `Alumnat`: restablir contrasenyes i obligar a canviar-les a l'inici de sessió següent.
+    4. **Provar-ho** amb un compte de tècnic: restablir la d'un alumne (sí), la d'un professor (no), la d'un administrador (no), i esborrar un alumne (no).
+    5. Documentar-ho i auditar-ho: l'esdeveniment 4724 diu qui ha restablert la contrasenya de qui.
+
+    Cal pensar en el risc: qui pot canviar la contrasenya d'un compte **pot entrar com aquell compte**. Per això mai no es delega sobre OU on hi hagi administradors.
+
 ## Preguntes de repàs
 
 ??? question "Compartició: *Llegir* per a Tothom. NTFS: *Modificar* per a la Marta. Pot desar des del seu equip? I asseguda al servidor?"

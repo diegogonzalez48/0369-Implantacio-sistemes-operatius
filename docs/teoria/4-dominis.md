@@ -1,5 +1,7 @@
 # 4. Administració de dominis
 
+<!-- carpeta: biblioteca -->
+
 !!! abstract "Resultat d'aprenentatge"
     **RA4.** Centralitza la informació en servidors administrant estructures de dominis i analitzant-ne els avantatges.
 
@@ -106,7 +108,7 @@ Un **domini** és un conjunt d'equips, usuaris i regles que comparteixen el mate
 2. L'usuari demana a **Kerberos** un tiquet, demostrant que sap la contrasenya sense enviar-la.
 3. Amb aquest tiquet en demana un per a cada servei. No torna a escriure la contrasenya.
 
-Kerberos és molt estricte amb l'**hora**: amb més de cinc minuts de diferència, no deixa entrar.
+Kerberos és molt estricte amb l'**hora**: per defecte tolera cinc minuts de diferència, i a partir d'aquí rebutja els tiquets.
 
 ### Requisits
 
@@ -349,6 +351,156 @@ Nom i nivell funcional, controladors i adreces, dibuix de les OU, norma de noms,
 | **RSAT** | Eines per administrar servidors Windows a distància |
 | **Tiquet** | Prova temporal d'identitat que dona Kerberos |
 | **Replicació** | Còpia dels canvis entre controladors |
+
+## Aprofundiment
+
+Les proves d'aquest apartat s'han fet amb un domini de laboratori, `biblio.lab`, servit per **Samba AD** en una xarxa aïllada. Els protocols (LDAP, Kerberos i DNS) són els mateixos que a Active Directory.
+
+### El domini, vist pel DNS
+
+Un client que s'hi vol unir no sap res dels controladors. Fa dues preguntes:
+
+```text
+$ dig +short SRV _ldap._tcp.dc._msdcs.biblio.lab
+0 100 389 srv-dc.biblio.lab.
+$ dig +short SRV _kerberos._tcp.biblio.lab
+0 100 88 srv-dc.biblio.lab.
+```
+
+Els quatre camps són **prioritat**, **pes**, **port** i **equip**. Si l'equip té posat el DNS del proveïdor d'internet, aquestes preguntes no tenen resposta i el domini, per a ell, no existeix, encara que hi arribi un `ping`.
+
+### Grups dins de grups: qui en forma part de debò?
+
+Amb AGDLP, la Marta és a `G_cataleg`, i `G_cataleg` és a `DL_fons_RW`. Una consulta normal no la troba:
+
+```text title="Membres directes"
+(memberOf=CN=DL_fons_RW,CN=Users,DC=biblio,DC=lab)
+  → G_cataleg
+```
+
+Hi ha un filtre especial que segueix tota la cadena:
+
+```text title="Membres efectius"
+(&(objectClass=user)(memberOf:1.2.840.113556.1.4.1941:=CN=DL_fons_RW,CN=Users,DC=biblio,DC=lab))
+  → marta
+```
+
+A PowerShell, el mateix es fa amb `Get-ADGroupMember DL_fons_RW -Recursive`. En una revisió de permisos, mirar només els membres directes d'`Administradors del domini` pot amagar mitja empresa.
+
+### Esborrar i tornar a crear no és el mateix compte
+
+```text
+abans      joan   S-1-5-21-…-1104
+recreat    joan   S-1-5-21-…-1107
+```
+
+El nom és igual i el **SID** no. En Joan perd l'accés a tot el que se li havia concedit, i la seva carpeta li diu que no. El remei no és repassar permisos un per un: si fa poc, es recupera l'original de la **paperera de reciclatge d'Active Directory**, que s'ha d'haver activat abans.
+
+### LDAP sense xifrar: el servidor diu que no, però ja és tard
+
+Hem enviat una identificació simple pel port 389. Aquests són els bytes que viatgen per la xarxa i la resposta:
+
+```text
+→ 02 … marta@biblio.lab … Una-frase-llarga-marta
+← 06 … BindSimple: Transport encryption required.
+```
+
+El controlador rebutja l'intent, com ha de fer. Però la contrasenya **ja ha sortit** en clar i qualsevol que escolti la té. Exigir xifratge al servidor és necessari i no suficient: també s'ha de corregir la configuració del **client**, que és qui l'envia.
+
+### El bloqueig, pas a pas
+
+Amb un llindar de 5 intents:
+
+| Intent | Contrasenya | Resposta |
+| --- | --- | --- |
+| 1 a 5 | Dolenta | `NT_STATUS_LOGON_FAILURE` |
+| 6 | Dolenta | `NT_STATUS_ACCOUNT_LOCKED_OUT` |
+| 7 | **La bona** | `NT_STATUS_ACCOUNT_LOCKED_OUT` |
+| 8, després de desbloquejar | La bona | Entra |
+
+L'intent 7 és el que porta l'usuari al telèfon: «us juro que l'escric bé». I té raó. Per això el missatge que es mira és el del **controlador**, no el de la pantalla.
+
+Abans de tocar-ho, els valors per defecte eren mínim 7 caràcters, caducitat de 42 dies i llindar 0: **no es bloqueja mai**. Un domini acabat de crear no està endurit.
+
+### Els tiquets i el rellotge
+
+```text title="klist, després d'identificar-se"
+Default principal: marta@BIBLIO.LAB
+Valid starting     Expires            Service principal
+12/24/26 18:58:17  12/25/26 04:58:17  krbtgt/BIBLIO.LAB@BIBLIO.LAB
+```
+
+El tiquet dura **deu hores**. D'aquí surt una conseqüència que s'oblida: desactivar un compte impedeix entrar de nou, però qui ja té tiquets en pot continuar fent servir alguns una estona. En una baixa conflictiva també es tanquen les sessions.
+
+Amb el rellotge del client avançat:
+
+| Diferència | Resultat |
+| --- | --- |
+| 3 minuts | Entra |
+| 8 minuts | `Clock skew too great` |
+| 8 minuts, amb un client que corregeix la diferència | Obté el tiquet |
+
+La tercera fila és real: el `kinit` de Linux, per defecte, compensa el seu propi rellotge. Per això una avaria d'hora pot afectar uns equips i uns altres no. La solució és sempre la mateixa: que **tots** agafin l'hora del domini.
+
+### Desxifrar `userAccountControl`
+
+Moltes propietats d'un compte es desen en un sol número, on cada bit és un sí o un no. 512 és un compte normal; si s'hi suma 2, està desactivat; 65536, la contrasenya no caduca mai.
+
+<!-- prova -->
+```bash
+$ for n in 512 514 66050; do echo "$n: desactivat=$(( (n & 2) > 0 )) no_caduca=$(( (n & 65536) > 0 ))"; done
+512: desactivat=0 no_caduca=0
+514: desactivat=1 no_caduca=0
+66050: desactivat=1 no_caduca=1
+```
+
+Per buscar comptes **actius** amb contrasenya que no caduca, `Search-ADAccount -PasswordNeverExpires | Where-Object Enabled`. Solen ser els de servei, i els que més interessen a un atacant.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| «No s'ha pogut contactar amb un controlador» | DNS del client | `Resolve-DnsName -Type SRV _ldap._tcp.dc._msdcs.domini` |
+| Entra amb la contrasenya vella i no amb la nova | Credencials en memòria, sense xarxa cap al DC | `nltest /dsgetdc:domini` |
+| Un canvi fet en un DC no surt a l'altre | Replicació | `repadmin /replsummary` |
+| Tothom falla a la vegada | Hora o DNS, abans que contrasenyes | `w32tm /query /status` |
+| El perfil mòbil no baixa | Permisos de la carpeta, o versió `.V6` | Registre d'aplicació, *User Profile Service* |
+
+## Exercicis resolts
+
+??? example "1. Escriu els filtres LDAP per trobar: a) usuaris del departament Prestec sense correu; b) comptes d'usuari desactivats; c) equips amb nom que comença per PC."
+    ```text
+    a) (&(objectClass=user)(!(objectClass=computer))(department=Prestec)(!(mail=*)))
+    b) (&(objectCategory=person)(objectClass=user)(userAccountControl:1.2.840.113556.1.4.803:=2))
+    c) (&(objectClass=computer)(name=PC*))
+    ```
+
+    A *a)* i *b)* s'exclouen els equips perquè, a Active Directory, un equip **també** és de classe `user`. A *b)*, `…803` és la comparació bit a bit: «té el bit 2». Buscar `userAccountControl=514` deixaria fora els desactivats que, a més, tenen
+    alguna altra marca, com el 66050 d'abans.
+
+??? example "2. La biblioteca obre una sala infantil: tres persones noves, que també fan torns a Préstec. Han d'escriure a `infantil` i a `prestec`, i només llegir `fons`. Què crees?"
+    - Un grup global: **`G_infantil`**, amb les tres persones.
+    - Un grup local de domini: **`DL_infantil_RW`**, amb permís de modificar a la carpeta nova. És l'**única** carpeta que es toca.
+    - `G_infantil` entra a `DL_infantil_RW`, a `DL_prestec_RW` i a `DL_fons_R`, que ja existien.
+
+    No s'afegeixen les tres persones a `G_prestec`, encara que «funcionaria»: rebrien tot el que Préstec tingui avui **i el que tingui demà**. Una OU nova només cal si han de rebre directives diferents o si algú altre les ha d'administrar.
+
+??? example "3. El compte de l'Aina es bloqueja cada dia a les 8.05, abans que ella arribi. Com ho investigues?"
+    1. Si passa sense ella, ho fa una **màquina** amb la contrasenya vella.
+    2. Al controlador que fa d'emulador de PDC, buscar l'esdeveniment **4740**: diu l'equip d'origen.
+    3. En aquell equip, mirar tasques programades, serveis, unitats de xarxa i credencials desades. L'hora fixa apunta a una **tasca**.
+    4. Si l'origen és el servidor de correu o la VPN, el culpable sol ser el mòbil.
+    5. Actualitzar la credencial i, si era una tasca, passar-la a un **compte de servei gestionat**.
+
+    El que no s'ha de fer: apujar el llindar o desbloquejar-la cada matí. S'amaga el símptoma i es perd l'avís.
+
+??? example "4. Una empresa té un sol controlador de domini i la còpia més recent és de fa 200 dies. Es trenca. Què es pot recuperar?"
+    Malament. Una còpia d'Active Directory té data de caducitat: la **vida de les làpides** (*tombstone lifetime*), habitualment 180 dies. Una còpia més vella no s'ha de restaurar, perquè podria ressuscitar objectes que ja s'havien esborrat. I tots
+    els canvis de 200 dies (altes, contrasenyes, equips units) no hi són.
+
+    El més probable és acabar creant un domini **nou**: usuaris, permisos i equips, un per un, si no hi ha documentació.
+
+    El que ho hauria evitat costa poc: un **segon controlador**, còpia diària de l'estat del sistema i una prova de restauració cada trimestre. El segon controlador no substitueix la còpia, perquè un esborrat es replica.
 
 ## Preguntes de repàs
 

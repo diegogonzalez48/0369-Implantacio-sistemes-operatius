@@ -6,7 +6,7 @@ currículum, explicats de manera general.
 - **Teoria del currículum** (aquesta secció): conceptes, comparacions i criteris per triar. Serveix per estudiar i per preparar les proves.
 - **Guia del laboratori** (secció següent del menú): com es fa tot això amb les eines de l'aula, activitat per activitat.
 
-Cada pàgina indica el resultat d'aprenentatge (RA) que treballa. Al final hi ha un apartat de **complements**, amb temes que ajuden a entendre els criteris d'avaluació però que no surten a la llista de continguts, i unes preguntes per repassar.
+Cada pàgina indica el resultat d'aprenentatge (RA) que treballa. Al final hi ha un apartat de **complements**, amb temes que ajuden a entendre els criteris d'avaluació però que no surten a la llista de continguts, un d'**aprofundiment**, amb proves de laboratori i taules de diagnòstic, quatre **exercicis resolts** i unes preguntes per repassar.
 
 | Bloc de continguts | Resultat d'aprenentatge | Guia del laboratori |
 | --- | --- | --- |
@@ -33,5 +33,5 @@ $ cd 0369-Implantacio-sistemes-operatius/exemples/biblioteca && ./crea.sh
 
 - Una línia que comença per `$` és una ordre. La resta és el que respon.
 - Les taules posen sempre **Linux i Windows de costat**. Si no es diu una altra cosa, Linux és Ubuntu o Debian.
-- Les sortides mostrades als blocs 3, 5, 6 i 7 s'han obtingut executant els exemples.
+- Les sortides mostrades s'han obtingut executant els exemples. Les dels apartats d'**aprofundiment** surten d'un laboratori amb Ubuntu 24.04 i Samba 4.19: a la versió 26.04 algun missatge pot canviar, i els temps i les mides depenen de cada màquina.
 - Els noms i les adreces són els reservats per a documentació: `example.org`, `192.0.2.0/24`, `203.0.113.0/24`.

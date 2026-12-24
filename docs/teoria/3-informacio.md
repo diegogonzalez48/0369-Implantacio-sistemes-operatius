@@ -613,6 +613,182 @@ A Linux també es pot limitar el nombre d'**inodes**, és a dir, de fitxers.
 | **Paritat** | Dada calculada que permet reconstruir-ne una de perduda |
 | **RPO i RTO** | Dades que es poden perdre i temps que es pot estar aturat |
 
+## Aprofundiment
+
+### Disc ple i cap fitxer gran: dos casos
+
+**Primer cas.** Un volum petit, un registre de 100 MB que un procés té obert, i algú que l'esborra per fer lloc:
+
+```text title="S'esborra el registre i l'espai no torna"
+$ df -h m                    184M  101M   70M  60%
+$ rm m/registre.log
+$ df -h m                    184M  101M   70M  60%     ← igual
+$ du -sh m                   20K                       ← du no el troba
+$ ls -l /proc/PID/fd         3 -> /tmp/l69/m/registre.log (deleted)
+$ kill PID ; df -h m         184M   24K  170M   1%     ← ara sí
+```
+
+`rm` treu el **nom**; les dades s'alliberen quan no hi ha cap nom **ni cap procés** que les tingui obertes. Amb un registre actiu, el que toca és buidar-lo (`truncate -s 0 fitxer`) o reiniciar el servei, i que la rotació ho faci sola.
+
+**Segon cas.** El mateix volum, creat amb pocs inodes, i molts fitxers buits:
+
+```text title="No space left on device, amb un 1 % ocupat"
+m/2006: No space left on device
+$ df -h m                    184M   56K  170M   1%
+$ df -i m                    2016  2016     0  100%
+```
+
+Davant d'un «no queda espai» s'han de mirar **les dues** xifres.
+
+### Vint mil fitxers petits no són un de gran
+
+Les mateixes dades, 20 MB, repartides de dues maneres:
+
+| | 20.000 fitxers d'1 kB | Un fitxer de 20 MB |
+| --- | --- | --- |
+| Mida de les dades | 20 MB | 20 MB |
+| Espai ocupat | **79 MB** | 20 MB |
+| Copiar-los | 1,15 s | 0,008 s |
+
+L'espai surt dels blocs: cada fitxer n'ocupa com a mínim un de 4 kB. El temps, d'obrir, crear i tancar vint mil vegades. És el motiu pel qual una còpia de «només 5 GB» pot durar hores, i per què convé empaquetar abans d'enviar per la xarxa.
+
+### «Desat» vol dir al disc?
+
+Per defecte, escriure deixa les dades a la memòria i el sistema les porta al disc més tard. Al laboratori, 2.000 escriptures de 4 kB:
+
+| Manera | Velocitat aparent |
+| --- | --- |
+| Sense esperar el disc | 2.200 MB/s |
+| Esperant-lo un cop, al final (`fsync`) | 777 MB/s |
+| Esperant-lo a **cada** escriptura (`dsync`) | 25 MB/s |
+
+La primera xifra mesura la memòria, no el disc. D'aquí surten tres conseqüències: una prova de velocitat sense sincronitzar no val res, un llapis s'ha de desmuntar, i les bases de dades, que esperen a cada transacció, necessiten discos amb bona **latència**.
+
+### Quant costa reconstruir un RAID 5
+
+Quatre discos de 20 TB. En falla un, i s'han de llegir **sencers** els altres tres.
+
+- **Temps:** 20 TB a 150 MB/s, sense cap altra feina, són 37 hores. Amb usuaris treballant, dies.
+- **Risc de lectura:** els fabricants donen una taxa d'errors irrecuperables, habitualment 1 per cada 10¹⁵ bits en discos de servidor i 1 per cada 10¹⁴ en alguns de domèstics.
+
+<!-- prova -->
+```bash
+$ awk 'BEGIN {b=3*20e12*8; printf "hores: %.0f\n1 error/10^15 bits: %.0f %%\n1 error/10^14 bits: %.0f %%\n", 20e12/150e6/3600, 100*(1-exp(-b/1e15)), 100*(1-exp(-b/1e14))}'
+hores: 37
+1 error/10^15 bits: 38 %
+1 error/10^14 bits: 99 %
+```
+
+És la probabilitat teòrica de trobar-hi **algun** error, amb la dada del full de característiques; a la pràctica els discos solen anar millor, i un error pot afectar un sol bloc. Però l'ordre de magnitud explica per què amb discos grans es tria RAID 6 o RAID 10, i per què es fa una lectura completa periòdica (*scrub*): més val trobar el sector dolent **abans** que falli un altre disc.
+
+### Còpies que semblen completes i ocupen com una incremental
+
+`rsync --link-dest` compara amb la còpia anterior. El que ha canviat ho copia; el que no, ho posa com a **enllaç dur** a la còpia vella.
+
+```bash
+$ rsync -a --delete --link-dest=../dilluns /srv/dades/ /copies/dimarts/
+```
+
+Tres dies de còpies d'un arbre de 400 fitxers i 39 MB, amb un parell de canvis diaris:
+
+| | Mida aparent | Ocupa de debò |
+| --- | --- | --- |
+| Dilluns | 39 MB | 39 MB |
+| Dimarts | 39 MB | Només el que ha canviat |
+| Dimecres | 39 MB | Només el que ha canviat |
+| **Les tres** | 117 MB | **40 MB** |
+
+Cada directori es restaura sol, sense encadenar res. Té dos límits: un fitxer gran que canvia una mica es torna a copiar sencer, i com que un fitxer sense canvis és **el mateix inode** a totes les còpies, si es fa malbé, es fa malbé a totes.
+
+Les eines com **restic** o **Borg** parteixen els fitxers en trossos, no en repeteixen cap i ho xifren tot. Sis còpies seguides del mateix arbre també han ocupat 40 MB. I hem fet una prova que s'hauria de fer sempre: canviar **un sol byte** del repositori.
+
+```text
+$ restic check --read-data
+Fatal: repository contains errors
+```
+
+Sense `--read-data`, `check` revisa l'estructura però no rellegeix totes les dades. Una còpia que no es llegeix mai pot estar trencada fa mesos.
+
+### Programar i saber quan s'executarà
+
+Una expressió de calendari mal escrita no dona error: s'executa un altre dia. `systemd` permet preguntar-ho:
+
+```text title="El primer dilluns de cada mes a les 9"
+$ systemd-analyze calendar 'Mon *-*-1..7 09:00' --iterations=3
+    Next elapse: Mon 2027-01-04 09:00:00 UTC
+   Iteration #2: Mon 2027-02-01 09:00:00 UTC
+   Iteration #3: Mon 2027-03-01 09:00:00 UTC
+```
+
+A `cron` aquesta tasca té trampa: `0 9 1-7 * 1` **no** és el primer dilluns, sinó els dies 1 a 7 **i també** tots els dilluns. Quan es posen dia del mes i dia de la setmana, en té prou que se'n compleixi un.
+
+### `findmnt --verify` ajuda, però no ho veu tot
+
+Hem escrit un `fstab` amb un UUID inexistent, un directori que no hi és i `defualts` en lloc de `defaults`:
+
+```text
+/srv/dades
+   [E] unreachable on boot required source: UUID=0000-1111
+/srv/tmp
+   [E] unreachable on boot required target: No such file or directory
+0 parse errors, 2 errors, 0 warnings
+```
+
+Ha trobat els dos primers errors i **no ha dit res** de l'opció mal escrita. Per això després ve `mount -a`: és la prova de debò.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| `No space left` amb espai lliure | Inodes esgotats | `df -i` |
+| `df` i `du` no quadren | Fitxer esborrat i obert, o un muntatge que tapa dades | `lsof +L1` |
+| El volum ha crescut i `df` no | Falta ampliar el sistema de fitxers | `resize2fs` o `xfs_growfs` |
+| La còpia nocturna ha passat de 10 minuts a 3 hores | Molts fitxers petits nous, o disc degradat | Nombre de fitxers, `/proc/mdstat`, SMART |
+| La còpia ha omplert `/` | El disc de còpies no estava muntat | `mountpoint -q` abans de copiar |
+| El RAID fa mesos que està degradat | Ningú no rep l'avís | `mdadm --monitor --scan --oneshot --test` |
+
+## Exercicis resolts
+
+??? example "1. Tens vuit discos de 4 TB. Compara RAID 5, 6 i 10, i tria per a una base de dades i per a un arxiu de vídeo."
+    | | Útil | Pot fallar | Escriptura petita |
+    | --- | --- | --- | --- |
+    | RAID 5 | 7 × 4 = 28 TB | 1 | 4 operacions |
+    | RAID 6 | 6 × 4 = 24 TB | 2 | 6 operacions |
+    | RAID 10 | 4 × 4 = 16 TB | 1 segur; fins a 4 si són de miralls diferents | 2 operacions |
+
+    - **Base de dades:** RAID 10. Moltes escriptures petites, i reconstruir és copiar un sol disc.
+    - **Arxiu de vídeo:** RAID 6. Lectures i escriptures grans i seguides, on la paritat gairebé no penalitza, i importa la capacitat.
+    - **RAID 5** amb vuit discos no és bona idea: només en pot fallar un, i en reconstruir se n'han de llegir set.
+
+??? example "2. Hi ha 2 TB de dades, un RTO de 4 hores i un RPO de 24. La xarxa cap al servidor de còpies és d'1 Gbit/s. Es compleix?"
+    A 1 Gbit/s, en condicions bones, arriben uns 110 MB/s: 2.000.000 MB ÷ 110 = 18.180 s, **unes 5 hores**. L'RPO sí, amb una còpia diària. L'RTO **no**, i encara falta comptar el temps d'adonar-se'n, decidir i comprovar.
+
+    Opcions, de menys a més cost:
+
+    1. **Restaurar per ordre d'importància.** Potser l'activitat només necessita 200 GB per tornar a començar, i són 30 minuts.
+    2. Una còpia recent en un disc local, a més de la de fora.
+    3. Xarxa de 10 Gbit/s, si els discos la poden seguir.
+    4. Una rèplica a punt.
+
+    O renegociar l'RTO amb l'organització. El que no s'hi val és descobrir-ho el dia de l'avaria.
+
+??? example "3. Completa el diumenge a les 2.00 i incrementals de dilluns a dissabte a les 2.00. Divendres a les 16.00 algú avisa que un full de càlcul és corrupte des de dimecres al migdia. Què restaures?"
+    L'última versió bona és anterior a dimecres al migdia: la recull la incremental de **dimecres a les 2.00**, si aquell dia el fitxer havia canviat des de dimarts; si no, l'última que el contingui.
+
+    1. **No** restaurar-ho tot: es perdria la feina de tothom de dimecres a divendres.
+    2. Restaurar el fitxer en **un altre lloc**, a partir de la completa i de les incrementals fins a dimecres.
+    3. Que l'usuari l'obri i digui si és bo.
+    4. Desar-lo al costat del corrupte, que potser té dades aprofitables.
+
+    La incremental de dijous **no** serveix: ja conté la versió corrupta. Si la retenció fos de dos dies, no hi hauria solució. Per això se'n guarden de diàries, setmanals i mensuals.
+
+??? example "4. Un volum de 500 GB ocupa 410 GB. Fa 90 dies n'ocupava 335. Quan s'omple, i què proposes?"
+    Creix (410 − 335) ÷ 90 = 0,83 GB al dia. En queden 90: **uns 108 dies**. Però el llindar útil és abans; per arribar al 90 % (450 GB) falten 40 GB, **48 dies**.
+
+    Proposta: mirar **què** creix (`du` comparat amb el d'un mes enrere) abans de comprar res. Si són dades de debò, ampliar el volum lògic amb l'espai lliure del grup i demanar disc. Si són registres o còpies oblidades, corregir la rotació.
+
+    La projecció és una recta, i la realitat no: en un centre educatiu, el setembre no s'assembla a l'agost. Es torna a calcular cada mes.
+
 ## Preguntes de repàs
 
 ??? question "Tens cinc discos de 2 TB en RAID 6. Quant espai útil hi ha i quants poden fallar?"

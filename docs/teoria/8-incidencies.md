@@ -1,5 +1,7 @@
 # 8. Resolució d'incidències i assistència tècnica
 
+<!-- carpeta: biblioteca -->
+
 !!! abstract "Resultat d'aprenentatge"
     **RA8.** Implanta programari específic amb estructura client/servidor donant resposta als requisits funcionals.
 
@@ -347,6 +349,164 @@ El client i el servidor tenen **versions**. S'actualitza primer el servidor si a
 | **SLA** | Acord sobre temps i qualitat del servei |
 | **CAL** | Llicència d'accés de client |
 | **Escalar** | Passar una incidència a qui la pot resoldre |
+
+## Aprofundiment
+
+### La contrasenya «oculta» del fitxer de resposta
+
+El *Windows System Image Manager* pot desar les contrasenyes amagades, i el fitxer mostra `PlainText` a `false`. Sembla xifrat. És només una **codificació**, i es desfà amb una ordre:
+
+<!-- prova -->
+```bash
+$ echo 'VABlAG0AcABvAHIAYQBsAC0AMgAwADIANwAhAFAAYQBzAHMAdwBvAHIAZAA=' | base64 -d | tr -d '\0'; echo
+Temporal-2027!Password
+```
+
+La contrasenya és `Temporal-2027!`; el sufix `Password` és el nom del camp, que l'eina hi afegeix. Conclusió: un `autounattend.xml` es tracta com si portés la contrasenya escrita. No va a un recurs obert ni a un repositori, és d'un compte temporal i es canvia al primer inici. Windows en pot deixar còpies a `C:\Windows\Panther`: s'han de comprovar.
+
+A Ubuntu, el camp vol un resum. És millor, però tampoc no és públic: es pot atacar sense límit d'intents.
+
+### Una clau SSH que només serveix per a una cosa
+
+Una clau autoritzada pot portar condicions. Aquesta només permet consultar l'estat, faci el que faci qui la té:
+
+```text title="~/.ssh/authorized_keys"
+restrict,command="/usr/bin/uptime" ssh-ed25519 AAAA… monitor
+```
+
+```text title="Amb aquesta clau es demana una altra ordre"
+$ ssh -i clau_monitor remot@srv 'cat /etc/passwd'
+ 18:58:26 up 24 min,  0 user,  load average: 0.45, 1.00, 0.57
+```
+
+El servidor ignora la petició i executa la seva. És la manera de donar accés a un sistema de monitoratge o de còpies sense regalar un compte sencer. Amb `PasswordAuthentication no` i `PermitRootLogin no`, la resta de portes queden tancades:
+
+```text
+root@127.0.0.1: Permission denied (publickey).
+```
+
+### L'avís que no s'ha de saltar
+
+Quan un servidor es reinstal·la, canvia la seva clau d'amfitrió. El client ho detecta:
+
+```text
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+Host key verification failed.
+```
+
+Pot ser una reinstal·lació, o algú **al mig** que es fa passar pel servidor. Els dos casos es veuen iguals des del client. El que s'ha de fer és demanar l'empremta a qui el va instal·lar, o llegir-la a la consola amb `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Només si coincideix, `ssh-keygen -R servidor`. La recepta «esborra el fitxer i ja està» desactiva la protecció justament el dia que fa falta.
+
+### Canvis que es desfan sols
+
+`netplan try` ho fa per a la xarxa. La idea serveix per a qualsevol canvi remot arriscat: es programa la tornada **abans** de fer-lo, i s'anul·la si tot va bé.
+
+```bash
+$ sudo cp /etc/ssh/sshd_config /root/sshd_config.bo
+$ sudo systemd-run --on-active=5min --unit=torna \
+    sh -c 'cp /root/sshd_config.bo /etc/ssh/sshd_config && systemctl restart ssh'
+$ sudo sshd -t && sudo systemctl reload ssh       # el canvi
+$ sudo systemctl stop torna.timer                 # NOMÉS si una sessió nova hi entra
+```
+
+`sshd -t` valida la configuració: si hi ha un error, el servei no es recarrega.
+
+### Què vol dir un 99,9 %
+
+Un SLA de disponibilitat es tradueix en minuts, i cada nou costa molt més que l'anterior:
+
+<!-- prova -->
+```bash
+$ for d in 99 99.5 99.9 99.99; do awk -v d=$d 'BEGIN {printf "%5s %%: %6.1f min al mes, %5.1f hores en un any\n", d, 30*24*60*(1-d/100), 365*24*(1-d/100)}'; done
+   99 %:  432.0 min al mes,  87.6 hores en un any
+ 99.5 %:  216.0 min al mes,  43.8 hores en un any
+ 99.9 %:   43.2 min al mes,   8.8 hores en un any
+99.99 %:    4.3 min al mes,   0.9 hores en un any
+```
+
+Abans de signar-ne un es pregunta: compten les parades planificades? Es mesura tot el dia o en horari laboral? Què passa si s'incompleix? I si un servei en necessita tres al 99,9 %, el conjunt és 0,999³ = **99,7 %**: no pot ser millor que les peces de què depèn.
+
+### Els tiquets també són dades
+
+Un registre d'incidències permet decidir on s'ha de treballar. Amb una exportació senzilla:
+
+<!-- fitxer: tiquets.csv -->
+```text title="tiquets.csv"
+num,categoria,prioritat,minuts,reobert
+1,impressora,4,35,no
+2,contrasenya,4,8,no
+3,xarxa,2,140,no
+4,impressora,4,50,si
+5,contrasenya,4,6,no
+6,impressora,3,45,no
+7,contrasenya,4,7,no
+8,correu,1,95,no
+9,impressora,4,40,si
+10,contrasenya,4,9,no
+```
+
+<!-- prova -->
+```bash
+$ awk -F, 'NR > 1 {n[$2]++; m[$2] += $4; r[$2] += ($5 == "si")} END {for (c in n) printf "%-12s %d tiquets, %3d min, %d reoberts\n", c, n[c], m[c], r[c]}' tiquets.csv | sort -k4 -rn
+impressora   4 tiquets, 170 min, 2 reoberts
+xarxa        1 tiquets, 140 min, 0 reoberts
+correu       1 tiquets,  95 min, 0 reoberts
+contrasenya  4 tiquets,  30 min, 0 reoberts
+```
+
+Contrasenyes i impressora empaten en nombre de tiquets. En **temps**, la impressora costa gairebé sis vegades més, i la meitat es reobren: la solució que s'aplica no arregla la causa. Aquí hi ha un **problema**, en el sentit d'ITIL. I les contrasenyes, curtes i repetides, són candidates a l'autoservei.
+
+Compte amb mesurar persones per nombre de tiquets tancats: s'aconsegueixen tiquets tancats, no incidències resoltes.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| La instal·lació desatesa pregunta coses | Falta una resposta, o el fitxer no s'ha trobat | Nom i lloc exactes; `setupact.log` |
+| `autoinstall` s'ignora | Etiqueta del suport o sagnat del YAML | Etiqueta `CIDATA`; `/var/log/installer/` |
+| L'MSI torna 1603 | Error genèric | Registre `/l*v`; buscar-hi `Return value 3` |
+| Un equip no apareix a WSUS | No li arriba la directiva, o està clonat sense generalitzar | `gpresult /r`; identificador repetit |
+| SSH: `Permission denied (publickey)` | Permisos de `~/.ssh`, o clau no oferta | `ssh -v`; registre del servidor |
+| RDP diu que no confia en l'equip | Certificat propi | Esperat la primera vegada; si apareix de cop, comprovar-ho |
+
+## Exercicis resolts
+
+??? example "1. Un servidor amb dos processadors de 20 nuclis ha de tenir cinc màquines virtuals amb Windows Server Standard. Hi treballen 45 persones amb un portàtil cadascuna i un mòbil. Quantes llicències calen?"
+    **Servidor.** 2 × 20 = 40 nuclis; supera els mínims. Cada llicència completa dona dret a 2 màquines virtuals: per a 5 en calen **tres** voltes. 40 × 3 = **120 nuclis**, o 60 paquets de 2. Donen dret a 6 màquines.
+
+    **Clients.** 45 persones i 90 dispositius: per **usuari**, 45 CAL.
+
+    **Abans de comprar:** comparar-ho amb una llicència *Datacenter* dels 40 nuclis, sense límit de màquines. El punt en què surt a compte depèn dels preus del moment. I preguntar si les cinc màquines han de ser Windows.
+
+??? example "2. Entren alhora: a) el correu no va a ningú; b) la directora no pot imprimir i té una reunió d'aquí a mitja hora; c) una persona demana un programa nou; d) el lector de codis d'un dels tres taulells falla. Ordena-ho."
+    | | Impacte | Urgència | Prioritat |
+    | --- | --- | --- | --- |
+    | a | Alt | Alta | **1** |
+    | b | Baix (una persona) | Alta | **3** |
+    | d | Baix o mitjà: queden dos taulells | Mitjana | **3 o 4** |
+    | c | Baix | Baixa. És una **petició**, no una incidència | **5** |
+
+    El correu, primer. Però *b* té una **solució provisional** d'un minut, imprimir en una altra impressora, i es pot oferir mentre es treballa en *a*. Prioritat no vol dir fer les coses d'una en una: vol dir a qui s'assignen els recursos quan no n'hi ha per a tothom. El càrrec no surt a la taula. La reunió, sí: és urgència.
+
+??? example "3. Corregeix aquest pas d'un manual: «Entreu al servidor amb la contrasenya habitual (Bibl!o22), obriu la configuració de xarxa i canvieu el que calgui. Si falla, reinicieu.»"
+    > **3. Canviar l'adreça de `srv-biblio`.** *Temps: 5 minuts. El catàleg s'atura 1 minut.*
+    >
+    > 1. Obriu una sessió SSH amb el vostre compte. La contrasenya d'emergència és al gestor, entrada `srv-biblio`.
+    > 2. Editeu `/etc/netplan/10-servidor.yaml` i canvieu `192.0.2.20/24` per `192.0.2.21/24`.
+    > 3. Executeu `sudo netplan try`. Ha de sortir el compte enrere de 120 segons.
+    > 4. Des d'un altre terminal, `ssh srv-biblio.example.org`. **Si entra**, premeu Retorn al primer. **Si no**, no toqueu res: l'adreça anterior torna sola.
+
+    Què s'ha arreglat: fora la contrasenya, que a més ara **s'ha de canviar**; un pas per acció; el valor exacte; què s'ha de veure; i una tornada enrere que no és «reinicieu».
+
+??? example "4. Planifica l'actualització d'un programa de préstec, client i servidor, en 60 equips. El proveïdor diu que el servidor 5 admet clients 4 i 5, però un client 5 no funciona amb un servidor 4."
+    La matriu de compatibilitat decideix l'ordre: **primer el servidor**.
+
+    1. **Prova** en un entorn a part, amb una còpia de les dades: servidor 5 amb clients 4 i 5.
+    2. **Servidor**, fora d'horari: còpia i restauració comprovada, instantània, actualització, prova de préstec i devolució. Els 60 clients vells continuen funcionant.
+    3. **Pilot:** 5 equips, d'un taulell, una setmana.
+    4. **Onades** de 15 o 20, amb instal·lació silenciosa i recollint el codi de sortida: 0, bé; 3010, reinici pendent; qualsevol altre, llista de revisió.
+    5. **Tancament:** l'inventari ha de dir 60 de 60 en versió 5.
+
+    **Punt de no retorn:** quan el servidor 5 modifica l'estructura de la base de dades, ja no n'hi ha prou de reinstal·lar el 4. Tornar enrere vol dir restaurar la còpia i perdre els préstecs d'entremig. Per això el pas 2 es valida **la mateixa nit**, i no l'endemà amb gent al taulell.
 
 ## Preguntes de repàs
 

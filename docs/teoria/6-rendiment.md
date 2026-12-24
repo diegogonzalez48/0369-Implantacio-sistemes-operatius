@@ -323,6 +323,175 @@ Un procés amb nom conegut des d'una **ruta estranya** (`svchost.exe` a `C:\User
 | **OOM** | Situació en què Linux mata un procés per falta de memòria |
 | **ETW** | Sistema de seguiment d'esdeveniments de Windows |
 
+## Aprofundiment
+
+### La càrrega arriba tard
+
+En una màquina de 2 CPU hem engegat 6 processos que no paren de calcular:
+
+| Moment | Càrrega (1, 5 i 15 min) |
+| --- | --- |
+| Abans | 0,27 · 0,32 · 0,19 |
+| 70 segons després | 4,22 · 1,51 · 0,62 |
+
+Hi ha 6 processos que volen CPU des del primer segon, i al cap de més d'un minut la càrrega encara diu 4,22. És una **mitjana amortida**: tendeix a 6, però hi arriba a poc a poc, i en acabar també baixa a poc a poc. Per saber què passa **ara**, la columna `r` de `vmstat 1` ja diu 6.
+
+Els tres números junts expliquen la història: una càrrega que puja (el d'1 minut és el més gran) i que fa poc que ha començat.
+
+### La memòria cau, amb números
+
+Es llegeix un fitxer d'1,5 GB dues vegades:
+
+| | Lliure | Memòria cau | **Disponible** | Temps de lectura |
+| --- | --- | --- | --- | --- |
+| Abans | 6.825 MB | 382 MB | 6.834 MB | |
+| Primera lectura | 5.403 MB | 1.813 MB | 6.843 MB | 0,91 s, del disc |
+| Segona lectura | | | | **0,21 s**, de la memòria |
+
+La memòria **lliure** ha baixat 1,4 GB i la **disponible** no s'ha mogut. Un monitor que avisi per memòria lliure sonaria cada nit, amb la còpia de seguretat, sense cap motiu.
+
+També té una conseqüència per a qui mesura: la segona prova sempre surt millor. Abans de comparar dos discos o dues configuracions, s'ha de partir del mateix estat.
+
+### La mitjana amaga els que esperen
+
+Mil peticions a un catàleg: 970 responen en uns 120 ms i 30 en uns 4 segons.
+
+| Mesura | Valor | Què diu |
+| --- | --- | --- |
+| Mitjana | 235 ms | Un temps que **no ha tingut ningú** |
+| Mediana | 122 ms | L'experiència normal |
+| Percentil 95 | 163 ms | Encara sembla que tot va bé |
+| **Percentil 99** | **4.074 ms** | Hi ha gent esperant 4 segons |
+
+Si una persona fa 50 consultes al dia, gairebé segur que en troba alguna de lenta. Per això els temps de resposta es donen amb **percentils**, i es diu quin.
+
+Amb la CPU passa el mateix. Un pic de 20 segons al 100 % dins d'un interval de 10 minuts al 5 %:
+
+<!-- prova -->
+```bash
+$ awk 'BEGIN {printf "%.1f %%\n", (20*100 + 580*5) / 600}'
+8.2 %
+```
+
+### Per què al 90 % tot s'enfonsa
+
+Mentre un recurs té marge, la feina no s'espera gaire. En acostar-se al límit, la cua creix molt més de pressa que l'ús. Amb un model senzill de cues, si una operació triga 10 ms:
+
+<!-- prova -->
+```bash
+$ awk 'BEGIN {for (i = split("50 80 90 95 99", u); i > 0; i--) t = sprintf("ús del %d %%: %.0f ms\n", u[i], 10 / (1 - u[i]/100)) t; printf "%s", t}'
+ús del 50 %: 20 ms
+ús del 80 %: 50 ms
+ús del 90 %: 100 ms
+ús del 95 %: 200 ms
+ús del 99 %: 1000 ms
+```
+
+Passar del 50 al 80 % es nota poc. Del 90 al 95 %, es **dobla** l'espera. La realitat no segueix la fórmula exactament, però la forma de la corba sí: per això es planifica l'ampliació amb el 70 o el 80 %, i no quan ja és ple.
+
+### Prioritat no és velocitat
+
+Dos processos iguals, forçats a compartir **la mateixa** CPU durant 5 segons, un amb `nice 0` i l'altre amb `nice 15`:
+
+| Prioritat | Voltes fetes |
+| --- | --- |
+| `nice 0` | 47,4 milions |
+| `nice 15` | 3,6 milions |
+
+El primer ha fet unes 13 vegades més feina. Però si la CPU està lliure, el de `nice 15` va **igual de ràpid**: només cedeix quan hi ha competència. És ideal per a una còpia o un informe pesat. I per al disc no serveix: la prioritat d'entrada i sortida es demana a part, amb `ionice`.
+
+### Demanar o tallar
+
+Un programa que desa la feina quan li demanen que acabi:
+
+<!-- fitxer: desa.sh -->
+```bash title="desa.sh"
+trap 'echo desat > estat.txt; exit 0' TERM
+echo pendent > estat.txt
+while :; do sleep 0.1; done
+```
+
+<!-- prova -->
+```bash
+$ bash desa.sh & p=$!; sleep 0.5; kill "$p"; wait "$p"; cat estat.txt
+desat
+$ (bash desa.sh & p=$!; sleep 0.5; kill -9 "$p"; wait "$p") 2> /dev/null; cat estat.txt
+pendent
+```
+
+Amb `kill -9` el programa ni se n'assabenta: el nucli l'elimina. Per això `systemctl stop` envia primer TERM, espera (90 segons per defecte) i només després envia KILL.
+
+Un **zombi**, en canvi, no es pot matar ni amb `-9`, perquè ja és mort. Al laboratori ocupava 0 kB i ha continuat en estat `Z` després del `kill -9`. Ha desaparegut quan el **pare** n'ha recollit el resultat: si n'hi ha molts, el programa que s'ha de reiniciar és el pare.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| Càrrega alta i CPU ociosa | Processos esperant el disc o un NFS que no respon | `ps -eo state,pid,cmd`, buscant-hi la `D` |
+| Tot va lent cada dia a la mateixa hora | Tasca programada | `systemctl list-timers`, Programador de tasques |
+| Un servei es reinicia sol | OOM | `journalctl -k -g 'Out of memory'` |
+| La memòria del servei puja cada dia | Fuita | Gràfic d'una setmana, no una mostra |
+| Màquina virtual lenta sense motiu | L'amfitrió va just | Columna `st` a `vmstat` |
+| Ràpid al servidor i lent al client | Xarxa o DNS | Mesurar des del client |
+
+## Exercicis resolts
+
+??? example "1. En un servidor amb 4 CPU, `vmstat 5` dona això. Quin és el coll d'ampolla?"
+    ```text
+     r  b   swpd   free   buff  cache   si   so    bi    bo   us sy id wa
+     1  6 3145728  98304   2048  61440 4200 3900  4800  4100    9  6 12 73
+     2  7 3170304  91000   1980  60100 4500 4300  5100  4400   10  7 10 73
+    ```
+
+    La columna `wa` (73 %) crida l'atenció i fa pensar en el disc. Però `si` i `so` no són zero: el sistema porta i treu **memòria d'intercanvi** sense parar, hi ha 3 GB a l'intercanvi i la memòria cau és mínima (60 MB).
+
+    El coll d'ampolla és la **memòria**. El disc treballa perquè en falta. CPU: només 1 o 2 processos preparats per a 4 CPU, no és el problema.
+
+    Següent pas: `ps aux --sort=-rss | head`, i veure si el que més ocupa ha crescut o sempre ha estat així. Posar un disc més ràpid milloraria el símptoma i deixaria la causa.
+
+??? example "2. Amb aquestes mostres, calcula la mitjana i el percentil 90, i digues si es compleix «el 90 % de les consultes, per sota de 500 ms»."
+    <!-- fitxer: temps.txt -->
+    ```text title="temps.txt (ms)"
+    120
+    95
+    130
+    110
+    2300
+    105
+    140
+    100
+    125
+    115
+    ```
+
+    <!-- prova -->
+    ```bash
+    $ awk '{s += $1} END {print "mitjana:", s / NR}' temps.txt
+    mitjana: 334
+    $ sort -n temps.txt | awk '{v[NR] = $1} END {i = int(0.9 * NR + 0.999); print "p90:", v[i]}'
+    p90: 140
+    ```
+
+    L'objectiu **es compleix**: el p90 és 140 ms. La mitjana, 334 ms, no descriu ni les nou consultes bones ni la dolenta. Amb deu mostres, però, el percentil és molt poc fiable: n'hi ha prou amb una altra consulta lenta perquè passi a 2.300 ms. Cal
+    recollir-ne centenars, i en hores diferents.
+
+??? example "3. Reescriu aquestes tres alertes: «CPU > 70 %», «hi ha errors al registre», «el servidor no respon al ping»."
+    | Alerta nova | Per què | Què s'hi ha de fer |
+    | --- | --- | --- |
+    | El p95 del catàleg passa d'1 s durant 10 minuts, en horari d'obertura | Mesura el que nota l'usuari; la CPU al 70 % pot ser normal | Mirar els quatre recursos, començant pel disc |
+    | Més de 20 errors del servei de préstec en 5 minuts | Un error aïllat no és una avaria | Registre del servei; reinici segons el protocol |
+    | La consulta de prova del catàleg falla 3 cops seguits | El `ping` pot anar bé amb el servei caigut, i pot estar bloquejat amb el servei bo | Comprovar servei, port i base de dades |
+
+    Totes tenen **durada** (no salten per un pic), **context** (quan) i **acció**. Si en una no se sap què posar a l'última columna, no ha de ser una alerta: que sigui un gràfic.
+
+??? example "4. Es proposa doblar la memòria del servidor del catàleg perquè va lent. Què demanes abans de signar la compra?"
+    1. **Mesures**, no impressions: memòria disponible i intercanvi durant una setmana, amb les hores en què la gent es queixa.
+    2. **La línia de base**: com estava quan anava bé? Què ha canviat des de llavors?
+    3. **Una prova.** En una màquina virtual, doblar la memòria un matí i repetir la mateixa mesura.
+    4. **Un criteri d'èxit** escrit abans: «el p95 ha de baixar d'1,2 s a menys de 0,5 s».
+
+    Amb les dades de [6.3](#63-eines-danalisi-del-rendiment), la resposta seria que **no**: la memòria lliure no baixa gairebé, i el que es dispara és l'espera de disc entre les 9.45 i les 10.15. Canviar l'hora d'una tasca surt gratis.
+
 ## Preguntes de repàs
 
 ??? question "Un servidor amb 8 CPU té una càrrega de 9 i la CPU al 10 %. Què passa?"

@@ -343,6 +343,139 @@ Una instantània no és una còpia de seguretat: depèn del mateix disc que la m
 | **Sal** | Valor aleatori que s'afegeix a la contrasenya abans de fer-ne el resum |
 | **FQDN** | Nom d'equip complet, amb el domini |
 
+## Aprofundiment
+
+### L'UID que torna
+
+A [2.1](#21-administracio-dusuaris-i-grups-locals) dèiem que els permisos s'apunten a números. Això és el que passa a Linux si s'esborra un compte i es dona d'alta una altra persona:
+
+```text title="Laboratori: en Joan plega i arriba algú altre"
+# id -u joan
+30058
+# ls -l /srv/informe-joan.txt
+-rw------- 1 joan joan 7 … /srv/informe-joan.txt
+# userdel -r joan
+# ls -ln /srv/informe-joan.txt
+-rw------- 1 30058 30068 7 … /srv/informe-joan.txt      ← fitxer orfe
+# useradd -m nou && id -u nou
+30058
+# sudo -u nou cat /srv/informe-joan.txt
+secret
+```
+
+`userdel -r` només esborra el directori personal i la bústia. La resta de fitxers queden **orfes**, i el sistema reutilitza el primer número lliure. Per això, en una baixa, es bloqueja primer, es busquen els fitxers i s'esborra al final:
+
+```bash
+$ sudo find / -xdev -uid 30058 -ls          # abans d'esborrar el compte
+$ sudo find / -xdev -nouser -ls             # els orfes que ja hi ha
+```
+
+### Una lletra que treu l'administrador
+
+```text title="usermod sense -a"
+# id marta
+uid=30057(marta) gid=30067(marta) groups=30067(marta),4(adm),27(sudo)
+# usermod -G catalogadors marta
+# id marta
+uid=30057(marta) gid=30067(marta) groups=30067(marta),30066(catalogadors)
+```
+
+No hi ha cap avís. I si la Marta tenia una sessió oberta, encara hi pot fer servir `sudo` una estona, perquè els grups es llegeixen **en entrar**: l'error es descobreix l'endemà.
+
+### Per a què serveix la sal
+
+La mateixa contrasenya, amb dues sals:
+
+<!-- prova -->
+```bash
+$ openssl passwd -6 -salt sal-aina Mateixa-frase | cut -c1-34
+$6$sal-aina$TyNlyDDxNg9XyXWOChdyzw
+$ openssl passwd -6 -salt sal-bila Mateixa-frase | cut -c1-34
+$6$sal-bila$R2dfUVhAgnQkwqMqCWep92
+```
+
+Sense sal, qui robés el fitxer veuria de seguida quines persones comparteixen contrasenya, i podria fer servir taules calculades abans. Amb sal, ha d'atacar els comptes d'un en un. El prefix diu l'algorisme: `$6$` és SHA-512 i `$y$`, **yescrypt**, el que fan servir avui Debian i Ubuntu, que a més ocupa memòria expressament per complicar els atacs amb targetes gràfiques.
+
+### Complexa no vol dir bona
+
+`pwscore` puntua de 0 a 100 amb les regles de `pam_pwquality`:
+
+| Contrasenya | Resultat |
+| --- | --- |
+| `martasoler`, per a l'usuària `marta` | Rebutjada: conté el nom de l'usuària |
+| `Estiu2026!` | **65**: acceptada |
+| `quatre peixos blaus corren` | 100 |
+
+`Estiu2026!` passa el filtre i és de les primeres que provaria un atacant: estació, any i signe. Les regles compten lletres i símbols; no saben què fa servir la gent. Per això la norma actual demana **longitud** i **comparar amb llistes de contrasenyes conegudes**.
+
+### Una màscara equivocada: funciona a estones
+
+És una de les avaries més difícils de veure, perquè part de la xarxa respon. Al laboratori hi ha tres equips al mateix cable. Al tercer li hem posat `/25` en lloc de `/24`:
+
+| Des de | Cap a | Resultat |
+| --- | --- | --- |
+| A `192.0.2.20/24` | B `192.0.2.130/24` | Respon |
+| A `192.0.2.20/24` | C `192.0.2.140/25` | **100 % de pèrdua** |
+| C `192.0.2.140/25` | B `192.0.2.130/24` | Respon |
+| C `192.0.2.140/25` | A `192.0.2.20/24` | `Network is unreachable` |
+
+C creu que la seva xarxa va de `.128` a `.255`:
+
+<!-- prova -->
+```bash
+$ python3 -c "import ipaddress as i; c=i.ip_interface('192.0.2.140/25').network; print(c, [str(a) for a in map(i.ip_address, ('192.0.2.130','192.0.2.20')) if a in c])"
+192.0.2.128/25 ['192.0.2.130']
+```
+
+Fixa't en els dos errors. C ho sap de seguida, perquè no té cap ruta cap a A. En canvi, A envia el paquet, **arriba**, i qui no pot contestar és C: a A només veu silenci. Quan un `ping` falla sense explicació, s'ha de mirar **també la tornada**.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| Navega per adreça i no per nom | DNS | `resolvectl status` |
+| Resol diferent `dig` que el navegador | Línia vella a `/etc/hosts` | `getent hosts nom` |
+| Xarxa bona a estones, amb desconnexions | Dos equips amb la mateixa adreça | `ip neighbour`: la MAC va canviant |
+| `sudo` diu que l'usuari no hi és | S'ha tret del grup, o no ha tornat a entrar | `id usuari` (el que diu el sistema) i `id` (el de la sessió) |
+| El servei s'engega a mà i no en arrencar | Falta `enable` | `systemctl is-enabled` |
+| El servei cau de seguida | Configuració o permisos | `journalctl -u nom -n 50` |
+
+## Exercicis resolts
+
+??? example "1. Un equip té `192.0.2.70/26` i passarel·la `192.0.2.1`. Navega?"
+    No. Amb `/26` les xarxes van de 64 en 64: la seva és `192.0.2.64/26`, de `.65` a `.126`. La passarel·la `.1` és en una **altra** xarxa, i l'equip no pot arribar a qui l'hauria de treure d'allà.
+
+    O la màscara és `/24` i algú s'ha equivocat, o la passarel·la ha de ser dins del rang, per exemple `192.0.2.65`. Es pregunta quin és el pla d'adreces; no es canvia a l'atzar fins que funciona.
+
+??? example "2. Escriu el procediment de baixa d'una persona, amb ordres, per a un servidor Linux."
+    ```bash
+    $ sudo usermod --lock --expiredate 1 joan        # ni contrasenya ni clau SSH
+    $ sudo loginctl terminate-user joan               # tanca el que té obert
+    $ sudo crontab -l -u joan                         # tasques programades?
+    $ sudo find / -xdev -user joan -print > joan.txt  # què és seu
+    ```
+
+    Després es traspassen els fitxers a qui digui el responsable, es guarda el directori personal el temps que marqui la norma i, al final, `userdel`.
+
+    El detall important és `--expiredate 1`: `usermod -L` només invalida la **contrasenya**. Amb una clau SSH autoritzada es podria continuar entrant.
+
+??? example "3. Vols que la Marta pugui llegir registres i afegeixes a sudoers `marta ALL=(root) /usr/bin/less /var/log/*`. Quin problema hi ha?"
+    Dos:
+
+    - `less` permet **executar ordres** des de dins. Com que corre com a `root`, la Marta en treu un intèrpret d'ordres de `root`. Passa el mateix amb editors, paginadors i moltes eines.
+    - Amb el `sudo` clàssic, el `*` accepta més del que sembla, com ara `/var/log/../../etc/shadow`. El `sudo-rs` d'Ubuntu 26.04 és més estricte: només admet el comodí com a últim argument sencer. La mateixa regla pot fer coses diferents en dos servidors.
+
+    La solució bona és no fer servir `sudo`: afegir-la al grup **`adm`**, que ja pot llegir els registres. Abans de donar una ordre amb `sudo`, la pregunta és «què més sap fer aquest programa?».
+
+??? example "4. Has de canviar l'adreça d'un servidor que és a 40 km. Com ho fas sense haver-hi d'anar?"
+    1. Comprovar que hi ha una **segona via**: consola de l'hipervisor o targeta de gestió.
+    2. Editar el YAML i validar-lo amb `sudo netplan generate`, que només en comprova la sintaxi.
+    3. `sudo netplan try --timeout 120`: aplica el canvi i, si no es confirma, torna enrere.
+    4. Obrir una **sessió nova** a l'adreça nova. Si entra, confirmar a la primera. Si l'antiga es talla i no hi ha confirmació, en dos minuts tot torna a ser com abans.
+    5. Actualitzar el DNS, el monitoratge i la documentació.
+
+    La sessió nova és la prova bona: la que ja és oberta pot continuar viva encara que ningú més no pugui entrar.
+
 ## Preguntes de repàs
 
 ??? question "S'ha esborrat per error el compte d'en Joan i se n'ha creat un altre amb el mateix nom. No pot obrir els seus documents. Per què?"

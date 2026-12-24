@@ -1,5 +1,7 @@
 # 1. Instal·lació de programari lliure i propietari
 
+<!-- carpeta: biblioteca -->
+
 !!! abstract "Resultat d'aprenentatge"
     **RA1.** Instal·la sistemes operatius, analitzant-ne les característiques i interpretant-ne la documentació tècnica.
 
@@ -427,6 +429,138 @@ Equip i ubicació, sistema i versió, origen i resum de la imatge, particions, n
 | **Pedaç** (*patch*) | Correcció que se suma a una versió |
 | **PXE** | Arrencada per la xarxa |
 | **TPM** | Xip que guarda claus i mesura l'arrencada per detectar canvis |
+
+## Aprofundiment
+
+### La frontera entre l'usuari i el nucli, vista de debò
+
+`strace` ensenya les crides al sistema que fa un programa. Un simple `cat` d'un fitxer amb una sola paraula es redueix a tres peticions útils: obrir, llegir i escriure.
+
+```text title="strace cat /etc/hostname (resumit)"
+openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 3
+read(3, "vm\n", 131072)                 = 3
+write(1, "vm\n", 3)                     = 3
+```
+
+El `3` que torna `openat` és el **descriptor**: el número amb què el programa es refereix al fitxer a partir d'ara. El programa no sap en quin disc és ni quin sistema de fitxers té. I si no hi ha permís, qui diu que no és el nucli:
+
+```text title="strace cat /etc/shadow, com a usuari nobody"
+openat(AT_FDCWD, "/etc/shadow", O_RDONLY) = -1 EACCES (Permission denied)
+```
+
+Quan un programa falla amb un missatge que no diu res, `strace` sol ensenyar quin fitxer buscava o quin permís li faltava.
+
+### Un resum correcte no demostra l'origen
+
+Al laboratori hem signat el fitxer de resums, hem canviat la imatge i, com faria un atacant amb accés al servidor, també hem recalculat el resum. Les dues comprovacions no diuen el mateix:
+
+```text title="La imatge i el SHA256SUMS s'han substituït alhora"
+$ sha256sum -c SHA256SUMS
+a.iso: OK
+$ gpg --verify SHA256SUMS.sig SHA256SUMS
+gpg: BAD signature from "Projecte Exemple <lab@example.org>" [ultimate]
+```
+
+El resum només diu «aquest fitxer és el que descriu aquesta llista». Qui respon per la llista és la signatura. I la signatura val el que val la **clau**: cal obtenir-la o comprovar-ne l'empremta per un altre camí, no des de la mateixa pàgina de la descàrrega.
+
+### Per què l'MBR s'atura a 2 TiB
+
+L'MBR apunta la posició de cada partició amb un número de 32 bits, comptat en sectors de 512 bytes:
+
+<!-- prova -->
+```bash
+$ echo "$((2**32 * 512)) bytes = $((2**32 * 512 / 2**40)) TiB"
+2199023255552 bytes = 2 TiB
+$ awk 'BEGIN {printf "Un disc de 4 TB en té %.2f TiB\n", 4e12 / 2^40}'
+Un disc de 4 TB en té 3.64 TiB
+```
+
+El segon càlcul explica una altra sorpresa habitual. El fabricant compta en **TB** (potències de 10) i molts sistemes en **TiB** (potències de 2). No falta espai: són dues unitats.
+
+### Llegir una versió: el pedaç que no es veu
+
+Les distribucions estables no solen pujar de versió per arreglar un forat. Agafen només la correcció i l'apliquen a la versió que ja tenien (***backport***). El que canvia és el final del número:
+
+```text
+1:9.6p1-3ubuntu13.20
+│ │     └ revisió de la distribució: aquí es veuen els pedaços
+│ └ versió del projecte original
+└ època: força l'ordre quan el projecte canvia la manera de numerar
+```
+
+Per això un escàner que només mira «OpenSSH 9.6» pot donar per vulnerable un servidor que ja està corregit. Es comprova amb l'avís de seguretat de la distribució, comparant la revisió. I comparar no és ordenar text: 2.10 és **posterior** a 2.9.
+
+<!-- prova -->
+```bash
+$ dpkg --compare-versions 2.10 gt 2.9 && echo 'Per a dpkg, 2.10 és més nova'
+Per a dpkg, 2.10 és més nova
+$ printf '2.9\n2.10\n' | LC_ALL=C sort | tail -1
+2.9
+$ dpkg --compare-versions 1:9.6p1-3ubuntu13.9 lt 1:9.6p1-3ubuntu13.20 && echo 'La revisió 13.9 és anterior'
+La revisió 13.9 és anterior
+```
+
+### Què s'ha de renovar aquest curs
+
+El calendari de suport es mira abans d'instal·lar i, després, un cop l'any. Situació al desembre de 2026:
+
+| Sistema | Data | Què s'ha de fer |
+| --- | --- | --- |
+| Windows 11 24H2, Home i Pro | Sense actualitzacions des del 13 d'octubre de 2026 | Passar a 26H2, disponible des del final de setembre |
+| Windows Server 2016 | 12 de gener de 2027 | Migrar. Les actualitzacions ampliades són de pagament i temporals |
+| Windows Server 2019 | 9 de gener de 2029 | Planificar-ho |
+| Windows Server 2022 | Suport ampliat des del 13 d'octubre de 2026 | Continua rebent pedaços de seguretat |
+| Ubuntu 26.04 LTS | Abril de 2031 | Res: és la que fem servir |
+
+!!! info "Ordres de sempre, programes nous"
+    Ubuntu 26.04 porta per defecte `sudo-rs`, una reescriptura de `sudo` en Rust, i moltes de les ordres bàsiques (`ls`, `cat`…) també en Rust. S'usen igual, però algun missatge o alguna opció poc habitual pot ser diferent. Si un guió antic falla en
+    actualitzar, és un dels primers llocs on mirar.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| El llapis d'instal·lació no surt al menú | S'ha gravat per a BIOS o Secure Boot el rebutja | Opcions UEFI, tornar a gravar-lo |
+| Windows no veu cap disc | Falta el controlador d'emmagatzematge | *Carregar controlador*; mode del controlador al firmware |
+| Després d'actualitzar el nucli no arrenca | Mòdul extern sense compilar | Nucli anterior al menú de GRUB, `dkms status` |
+| `apt` diu que la signatura no és vàlida | Clau que falta, o rellotge equivocat | `date` abans que res |
+| L'equip demana la clau de BitLocker | Ha canviat el firmware o l'arrencada | Clau de recuperació; **suspendre** BitLocker abans d'actualitzar el firmware |
+
+## Exercicis resolts
+
+??? example "1. Un servidor nou té un SSD de 480 GB i dos discos durs de 4 TB. Proposa-hi les particions."
+    **SSD, GPT:** partició EFI d'1 GB en FAT32; `/boot` d'1 o 2 GB en ext4; la resta, LVM, amb 60 GB per a `/`, 40 GB per a `/var` i **espai sense assignar**.
+
+    **Discos durs:** RAID 1 (4 TB útils, 3,64 TiB) i a sobre un volum LVM per a `/srv`.
+
+    Per què: les dades queden separades del sistema i es pot reinstal·lar sense tocar-les. `/var` a part evita que un registre desbocat ompli `/`. Deixar espai lliure al grup permet ampliar el que calgui més endavant; en canvi, encongir és difícil
+    o, amb XFS, impossible. Amb discos de 4 TB la taula ha de ser GPT.
+
+    El que **no** resol: el RAID no és una còpia de seguretat. En falta una, en un altre equip.
+
+??? example "2. Un inventari diu: 12 equips amb Windows 11 Pro 24H2, 3 amb Windows 11 Enterprise 24H2 i un Windows Server 2016. És 20 de desembre de 2026. Ordena la feina."
+    1. **Els 12 Pro**: no reben actualitzacions des del 13 d'octubre. Ja és un incompliment, i passar a 26H2 és una actualització petita, perquè comparteix base amb 24H2.
+    2. **El servidor 2016**: queden tres setmanes. No hi ha temps per a una migració ben feta, o sigui que cal un pla: data de migració, suport ampliat de pagament si no hi arribem, i mentrestant aïllar-lo.
+    3. **Els 3 Enterprise**: tenen 36 mesos en lloc de 24, fins a l'octubre de 2027. Poden esperar.
+
+    El mateix número de versió caduca en dates diferents segons l'**edició**: l'inventari ha de recollir totes dues coses.
+
+??? example "3. Un servidor remot no torna després de reiniciar. Per la consola hi surt «You are in emergency mode». Què fas?"
+    El nucli i `systemd` han arrencat: no és ni el firmware ni GRUB. En aquesta fase el sospitós és un muntatge.
+
+    1. Entrar amb la contrasenya de `root` i mirar `journalctl -xb -p err`: dirà quina unitat `.mount` ha fallat.
+    2. Comparar `/etc/fstab` amb `blkid`: el disc existeix? L'UUID és el mateix?
+    3. Si `/` és de només lectura, `mount -o remount,rw /`.
+    4. Comentar o corregir la línia, `systemctl daemon-reload`, `mount -a`. Si no dona error, reiniciar.
+
+    **Prevenció:** `nofail` als volums que no calen per arrencar i `mount -a` després de cada canvi, abans de reiniciar.
+
+??? example "4. Una empresa vol fer servir un programa GPL, modificar-lo per a ús intern i vendre un producte que n'inclou una biblioteca LGPL. Què ha de publicar?"
+    - **Ús intern modificat, GPL:** res. L'obligació neix en **distribuir**, i dins de l'empresa no es distribueix.
+    - **Si l'ofereix com a servei web:** amb GPL, tampoc. Amb **AGPL**, sí que hauria d'oferir el codi als usuaris del servei.
+    - **Producte amb una biblioteca LGPL:** ha d'oferir el codi de la biblioteca, amb els seus canvis, i permetre que l'usuari la substitueixi per una altra versió. El codi propi pot continuar tancat.
+
+    És una orientació tècnica. Abans de vendre, el contracte l'ha de revisar algú que en sàpiga de debò.
 
 ## Preguntes de repàs
 

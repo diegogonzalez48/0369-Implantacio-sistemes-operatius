@@ -319,6 +319,156 @@ Si el registre pot acabar en un procés disciplinari o judicial, s'ha de poder d
 | **Fals positiu** | Alarma sense motiu |
 | **`auid`** | Usuari que va obrir la sessió, encara que després sigui `root` |
 
+## Aprofundiment
+
+### Un accés denegat, camp per camp
+
+Amb una regla sobre la carpeta `nomines`, en Joan intenta llegir un fitxer que és de la Marta:
+
+```text title="ausearch -k nomines -i (resumit)"
+type=PATH    name=nomines/desembre.csv mode=file,600 ouid=marta
+type=SYSCALL syscall=openat success=no exit=EACCES(Permission denied)
+             a2=O_RDONLY auid=unset uid=joan comm=cat exe=/usr/bin/cat key=nomines
+type=PROCTITLE proctitle=cat nomines/desembre.csv
+```
+
+| Camp | Resposta |
+| --- | --- |
+| `uid=joan` | Qui era en aquell moment |
+| `syscall=openat`, `a2=O_RDONLY` | Volia **llegir**, no escriure |
+| `name`, `ouid` | Quin fitxer, i de qui és |
+| `success=no`, `exit=EACCES` | No ho ha aconseguit, per permisos |
+| `exe` | Amb quin programa **de debò**, no el nom que diu tenir |
+| `key` | Quina regla ho ha recollit |
+
+Una sola acció genera **diverses línies** amb el mateix número de succés. `ausearch` les ajunta; `grep`, no.
+
+I un detall que s'ha de saber llegir: `auid=unset`. A la prova, el procés no venia de cap inici de sessió. En un servidor real, això vol dir que l'ha engegat un **servei** o una tasca, no una persona que hagi entrat. Si s'esperava un nom, falta `pam_loginuid`, i l'auditoria està coixa.
+
+### De l'error a l'encert: buscar el patró
+
+Un error i, tot seguit, un encert des de la mateixa adreça pot ser una persona distreta o un atacant que ho ha aconseguit. El guió ho diu amb el compte d'errors previs:
+
+<!-- prova -->
+```bash
+$ awk '/Failed/ {match($0, /from [0-9.]+/); ip=substr($0, RSTART+5, RLENGTH-5); e[ip]++} /Accepted/ {match($0, /from [0-9.]+/); ip=substr($0, RSTART+5, RLENGTH-5); match($0, /for [a-z]+/); print substr($0, 12, 8), substr($0, RSTART+4, RLENGTH-4), ip, "errors previs:", e[ip]+0}' accessos.log
+08:01:12 marta 192.0.2.10 errors previs: 0
+09:30:09 joan 192.0.2.11 errors previs: 1
+```
+
+Amb un error previ i des de l'adreça habitual, en Joan és una persona distreta. Si la segona línia digués `203.0.113.50` i `errors previs: 5`, seria un **incident**, i l'ordre de les accions seria: tancar la sessió, bloquejar el compte, conservar els registres i, després, investigar.
+
+### Per què falla un inici de sessió a Windows
+
+L'esdeveniment 4625 porta un codi que canvia la interpretació:
+
+| *Sub Status* | Vol dir | Què suggereix si n'hi ha molts |
+| --- | --- | --- |
+| `0xC0000064` | L'usuari **no existeix** | Algú prova noms |
+| `0xC000006A` | Usuari bo, contrasenya dolenta | Prova contrasenyes, o una credencial vella |
+| `0xC0000234` | Compte bloquejat | Conseqüència dels anteriors |
+| `0xC0000072` | Compte desactivat | Fa servir comptes de gent que ha plegat |
+| `0xC0000071` | Contrasenya caducada | Sol ser normal |
+| `0xC000006F` | Fora de l'horari permès | Convé preguntar |
+
+Moltes files amb `…64` i noms diferents són una **enumeració**. Moltes amb `…6A`, un nom diferent cada cop i la mateixa adreça, *password spraying*.
+
+### Un registre que delata els canvis
+
+Si cada línia inclou el resum de l'anterior, no se'n pot canviar una sense que es trenqui la resta. És una **cadena de resums**:
+
+<!-- fitxer: cadena.sh -->
+```bash title="cadena.sh: escriu el resum acumulat de cada línia"
+h=inici
+while IFS= read -r linia; do
+    h=$(printf '%s%s' "$h" "$linia" | sha256sum | cut -c1-12)
+    echo "$h"
+done < "$1"
+```
+
+<!-- prova -->
+```bash
+$ bash cadena.sh accessos.log > cadena.txt; tail -1 cadena.txt
+829709a61706
+$ sed '6s/marta/anna/' accessos.log > alterat.log; bash cadena.sh alterat.log | diff cadena.txt - | grep -c '^>'
+5
+```
+
+Hem canviat **una** paraula de la línia 6 i han canviat cinc resums: el de la 6 i tots els de després. N'hi ha prou de guardar l'últim resum en un altre lloc per saber si algú ha tocat el registre. `journald` fa una cosa semblant amb `journalctl --setup-keys` i `journalctl --verify`.
+
+Detecta el canvi, no l'evita. I si l'atacant també pot recalcular la cadena i no n'hi ha cap còpia a fora, no serveix de res: per això els registres s'**envien** de seguida a un altre equip.
+
+### Quant cap al registre
+
+Un registre de seguretat de 128 MB, amb successos d'uns 500 bytes:
+
+<!-- prova -->
+```bash
+$ awk 'BEGIN {n = 128*1024*1024/500; printf "%d successos\n", n; for (d = 5000; d <= 500000; d *= 10) printf "%6d al dia: %.1f dies\n", d, n/d}'
+268435 successos
+  5000 al dia: 53.7 dies
+ 50000 al dia: 5.4 dies
+500000 al dia: 0.5 dies
+```
+
+Si es revisa cada dilluns, el segon cas ja ha perdut més d'un dia, i el tercer, gairebé tota la setmana. La mida es calcula al revés: successos al dia × dies que es volen conservar × mida, i un marge.
+
+### Diagnòstic ràpid
+
+| Símptoma | Causa probable | Comprovació |
+| --- | --- | --- |
+| No surt cap 4663 | Falta la SACL o la subcategoria | `auditpol /get /subcategory:"File System"` |
+| En surten milers per minut | SACL per a *Tothom* amb control total | Reduir accions i usuaris |
+| `auditctl -l` diu `No rules` després de reiniciar | Regla posada a mà, sense fitxer | `/etc/audit/rules.d/` i `augenrules --load` |
+| Hi ha un forat d'hores al registre | Equip apagat, registre ple o **esborrat** | 1102, 6005, 6006, mida màxima |
+| Els successos de dos servidors no quadren | Rellotges | `chronyc tracking`, `w32tm /query /status` |
+| `audit: backlog limit exceeded` | Massa successos per al que es pot escriure | Menys regles, o `-b` més gran |
+
+## Exercicis resolts
+
+??? example "1. Amb `accessos.log`, escriu la cronologia de l'incident i digues què és fet i què és suposició."
+    | Hora | Fet |
+    | --- | --- |
+    | 08.01.12 | `marta` entra amb clau des de `192.0.2.10` |
+    | 08.14.40–08.14.55 | Cinc errors des de `203.0.113.50`: `admin` (2), `root` (2), `marta` (1) |
+    | 09.30.02 i 09.30.09 | `joan` falla i entra, des de `192.0.2.11` |
+    | 10.02.33 | Des de la sessió de `joan`, `sudo cat /etc/shadow`: denegat |
+    | 10.05.10 | `marta` reinicia el servei `cataleg` amb `sudo` |
+
+    **Es pot afirmar:** l'atac extern no va aconseguir entrar, segons aquest registre. L'intent de llegir `/etc/shadow` va fallar.
+
+    **No es pot afirmar:** que fos en Joan qui ho va escriure; que l'adreça externa i el seu compte tinguin relació; que l'atacant sabés que la `marta` existeix o que ho endevinés.
+
+    **Preguntes pendents:** on era en Joan a les 10.02? `192.0.2.11` és el seu equip? I per què aquest servidor accepta contrasenyes des d'internet?
+
+??? example "2. En una hora hi ha 240 esdeveniments 4625 des d'una mateixa adreça, repartits entre 240 comptes, i un 4624. El llindar de bloqueig és de 10. Què ha passat i què fas?"
+    És ***password spraying***: una contrasenya habitual, provada un cop a cada compte. Cap compte no arriba a 10 errors, o sigui que el bloqueig no salta. El 4624 indica que **un compte la tenia**.
+
+    1. **Aquell compte:** tancar sessions, canviar la contrasenya, i revisar què ha fet des de llavors.
+    2. **L'adreça:** bloquejar-la, sabent que en poden fer servir una altra.
+    3. **Els altres 240:** ningú més no tenia aquella contrasenya, però l'atacant en provarà una altra. Segon factor i llista de contrasenyes prohibides.
+    4. **La detecció:** una alerta que compti **comptes diferents per adreça**, i no errors per compte.
+
+??? example "3. Dissenya l'auditoria d'una carpeta de dades de salut a Windows, perquè sigui útil i no un abocador."
+    - **Objectiu:** saber qui hi accedeix i qui ho intenta.
+    - **Directiva:** *Accés a objectes → Sistema de fitxers*, correctes i erronis, amb la configuració **avançada**.
+    - **SACL** a la carpeta, per a *Tothom*: llegir dades, escriure, esborrar i canviar permisos. **No** «control total»: afegiria lectures d'atributs, que no diuen res i ho omplen tot.
+    - **Exclusions:** el compte de còpies llegeix tota la carpeta cada nit. Es documenta i es filtra en l'anàlisi; no es deixa sense registrar.
+    - **Conservació:** enviament a un altre servidor, amb accés per al responsable de seguretat i no per als administradors de la carpeta.
+    - **Prova:** un usuari sense permís hi intenta entrar, un altre llegeix i un altre esborra. Han de sortir els tres.
+    - **Persones:** el personal ho sap, i consta en la norma d'ús.
+
+??? example "4. Converteix aquesta nota en una troballa d'informe: «el servidor vell té la contrasenya de sempre i tothom la sap, un desastre»."
+    | Camp | Text |
+    | --- | --- |
+    | **Fet** | El compte local `Administrador` de `SRV02` és d'ús compartit. Quatre persones del departament en confirmen que coneixen la contrasenya, que no ha canviat des del març de 2023 |
+    | **Evidència** | `Get-LocalUser Administrador`, camp `PasswordLastSet`, 3 de novembre. Entrevistes del mateix dia |
+    | **Risc** | **Alt.** No es pot saber qui fa cada acció, i qui plega conserva l'accés |
+    | **Causa** | No hi ha comptes d'administració individuals ni cap procediment per canviar la contrasenya en les baixes |
+    | **Recomanació** | 1) Canviar-la avui (Sistemes). 2) Comptes individuals, abans de 15 dies. 3) Windows LAPS per a la local, abans de 30 |
+
+    Han desaparegut «de sempre», «tothom» i «desastre», i hi han entrat xifres, dates i responsables. L'informe no diu **quina** és la contrasenya.
+
 ## Preguntes de repàs
 
 ??? question "Has posat una SACL a la carpeta i al registre no surt res. Què falta?"
