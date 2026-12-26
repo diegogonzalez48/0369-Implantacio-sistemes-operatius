@@ -62,7 +62,7 @@ Aquest repositori comparteix la plantilla de manteniment amb la resta de mòduls
 | Ubuntu (contingut) | 26.04 LTS | abril de 2031 |
 | Windows 11 (contingut) | 26H2 | 10/10/2028 (Pro Education) |
 | Windows Server (contingut) | 2025 | 14/11/2034 |
-| Zensical (generador) | 0.1.5 (beta, MIT) | sense data; manté `mkdocs.yml` |
+| Zensical (generador) | 0.1.8 (beta, MIT) | sense data; manté `mkdocs.yml` |
 | Python (CI) | 3.14 | 31/10/2030 |
 | Runner de GitHub Actions | `ubuntu-26.04` | 29/05/2031 |
 | Actions (checkout, setup-python, pages) | fixades per SHA | Node 24: 30/04/2028 |
