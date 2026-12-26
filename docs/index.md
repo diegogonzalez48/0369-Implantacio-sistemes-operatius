@@ -78,3 +78,6 @@ Cada pàgina de la guia té l'explicació amb ordres reals, el lliurament, pregu
     - A la guia, l'empresa fictícia `empresa.lab`; a la teoria, una biblioteca. Totes les persones i les dades són inventades.
     - Una línia que comença per `$` és una ordre de Linux; els blocs de PowerShell no porten cap símbol. La resta és el que respon.
     - L'ús d'IA generativa es permet per entendre ordres i errors, però s'ha de declarar a l'informe i cal provar cada resultat. No hi enganxis mai dades personals, contrasenyes ni claus.
+
+!!! note "Llicència i autoria"
+    Material docent de Diego González (curs 2026-27), amb llicència [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ca). Les marques són dels seus propietaris. Els textos oficials del currículum (resultats d'aprenentatge, criteris i títols dels continguts) són de la Generalitat de Catalunya.
