@@ -330,6 +330,9 @@ I a `pc01`: crea un punt de restauració (`Checkpoint-Computer -Description prov
 
 El temps que has mesurat és el teu **RTO de debò**. És el que havíeu escrit al pla?
 
+!!! tip "Per aprofundir: Còpies segures"
+    La guia [Còpies segures](https://diegogonzalez48.github.io/Copies-Segures/) continua des d'aquí: com ordenar la recuperació de diversos sistemes ([L1](https://diegogonzalez48.github.io/Copies-Segures/l01-pla/)) i com guardar les còpies on el servidor copiat no les pugui esborrar ([L3](https://diegogonzalez48.github.io/Copies-Segures/l03-servidor/)). És opcional: no cal per al lliurament.
+
 ## 10. Lliurament
 
 **Pt3:** taula de rutes; volum ampliat (abans i després); procediment de substitució d'un disc, escrit perquè el pugui seguir una altra persona, amb els temps; quota superada a cada sistema; pla de còpies; sortida de la restauració amb la comparació; i
