@@ -11,7 +11,7 @@ export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 dolents=0; n=0
 C='Primavera-2026-x'
 
-va()    { n=$((n + 1)); if "${@:2}" > /tmp/sortida 2>&1; then echo "bé        $1"; else dolents=$((dolents + 1)); echo "MALAMENT  $1"; tail -n 40 /tmp/sortida; fi; }
+va()    { n=$((n + 1)); if "${@:2}" > /tmp/sortida 2>&1; then echo "bé        $1"; else dolents=$((dolents + 1)); echo "MALAMENT  $1"; tail -n 15 /tmp/sortida; fi; }
 falla() { n=$((n + 1)); if "${@:2}" > /tmp/sortida 2>&1; then dolents=$((dolents + 1)); echo "MALAMENT  $1 (havia de fallar)"; else echo "bé        $1"; fi; }
 com()   { runuser -u "$1" -- bash -c "$2"; }
 entra() { com fortiz "echo '$2' | su $1 -c true"; }
@@ -123,11 +123,14 @@ if systemctl is-active --quiet systemd-resolved; then              # el port 53 
     systemctl restart systemd-resolved
 fi
 va "provisió i comptes" ./domini/samba-ad.sh usuaris/usuaris.csv
+# Algunes màquines de GitHub ja tenen un DNS propi a 127.0.0.100:53, i Samba no pot ocupar el port 53 a totes les adreces:
+# el servei diu «actiu», però sense DNS. Aquí escolta només a les seves interfícies.
+sed -i "/^\[global\]/a interfaces = lo $(ip -o route show default | awk '{print $5; exit}')\nbind interfaces only = yes" /etc/samba/smb.conf
+systemctl restart samba-ad-dc
 sleep 10
 va "el servei és actiu" systemctl is-active samba-ad-dc
-# El servei pot dir «actiu» amb el DNS aturat: s'espera mig minut i, si no contesta, s'ensenya per què
-va "registre SRV" bash -c 'for i in {1..15}; do r=$(host -t SRV _ldap._tcp.empresa.lab 127.0.0.1 2>&1); [[ $r == *" 389 "* ]] && exit 0; sleep 2; done
-    echo "$r" | tail -n 1; ss -H -lnup "sport = :53"; ss -H -lntp "sport = :53"; ip -br address; journalctl -u samba-ad-dc --no-pager -o cat | grep -iE "dns|bind|53|exit|terminat" | tail -n 8; grep -ihE "dns|bind|:53|terminat" /var/log/samba/log.samba | tail -n 12; exit 1'
+va "registre SRV" bash -c 'for i in {1..10}; do r=$(host -t SRV _ldap._tcp.empresa.lab 127.0.0.1 2>&1); [[ $r == *" 389 "* ]] && exit 0; sleep 2; done
+    echo "$r" | tail -n 1; ss -H -lnup "sport = :53"; grep -ih "failed to bind" /var/log/samba/log.samba | tail -n 3; exit 1'
 va "AGDLP" bash -c 'samba-tool group listmembers DL_vendes_RW | grep -qx G_vendes'
 samba-tool user setpassword bserra --newpassword="$C-y" > /dev/null 2>&1
 ad() { smbclient -L localhost -U "bserra%$1"; }
