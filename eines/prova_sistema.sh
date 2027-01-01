@@ -125,7 +125,9 @@ fi
 va "provisió i comptes" ./domini/samba-ad.sh usuaris/usuaris.csv
 sleep 10
 va "el servei és actiu" systemctl is-active samba-ad-dc
-va "registre SRV" bash -c 'host -t SRV _ldap._tcp.empresa.lab 127.0.0.1 | grep -q 389'
+# El servei pot dir «actiu» abans que el seu DNS contesti: s'espera fins a un minut i, si no, s'ensenya la resposta
+va "registre SRV" bash -c 'for i in {1..30}; do r=$(host -t SRV _ldap._tcp.empresa.lab 127.0.0.1 2>&1); [[ $r == *" 389 "* ]] && { echo "intent $i" > /tmp/srv; exit 0; }; sleep 2; done; echo "$r"; exit 1'
+echo "          DNS del domini: $(cat /tmp/srv 2> /dev/null || echo "sense resposta")"
 va "AGDLP" bash -c 'samba-tool group listmembers DL_vendes_RW | grep -qx G_vendes'
 samba-tool user setpassword bserra --newpassword="$C-y" > /dev/null 2>&1
 ad() { smbclient -L localhost -U "bserra%$1"; }
