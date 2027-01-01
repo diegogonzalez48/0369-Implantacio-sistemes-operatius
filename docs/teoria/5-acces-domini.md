@@ -116,9 +116,7 @@ Un **recurs compartit** és una carpeta o una impressora que un servidor ofereix
 
 Per arribar a un fitxer per la xarxa s'han de travessar dues portes, i **mana la més estreta**:
 
-```text
- client ──► permís de COMPARTICIÓ ──► permís LOCAL (NTFS o POSIX) ──► fitxer
-```
+[![Compartició amb Canviar i NTFS amb Lectura donen Lectura: mana la porta més estreta](../assets/images/dues-portes.svg){ width="800" loading=lazy }](../assets/images/dues-portes.svg)
 
 | Compartició | NTFS | Resultat per la xarxa | Resultat al mateix servidor |
 | --- | --- | --- | --- |

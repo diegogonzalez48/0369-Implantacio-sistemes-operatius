@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" role="img" aria-labelledby="t d" font-family="'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">La contrasenya no viatja: viatgen tiquets</title>
+<desc id="d">L&#x27;equip pregunta al DNS on és el controlador de domini. L&#x27;usuària s&#x27;identifica i rep un primer tiquet. Amb aquest demana un tiquet per al servidor de fitxers i l&#x27;hi presenta.</desc>
+<defs><marker id="f00695c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00695c"/></marker><marker id="fa34700" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a34700"/></marker><marker id="f6a3d9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6a3d9a"/></marker></defs>
+<rect x="1" y="1" width="798" height="438" rx="14" fill="#ffffff" stroke="#c3d0d4"/>
+<text x="28" y="40" font-size="21" font-weight="700" fill="#00695c">La contrasenya no viatja: viatgen tiquets</text>
+<rect x="72" y="189" width="40" height="27" rx="3" fill="#0b57a4"/><rect x="76" y="193" width="32" height="19" fill="#fff"/><path d="M88 216h8v5h7v4h-22v-4h7z" fill="#0b57a4"/>
+<text x="92" y="250" font-size="15" fill="#17313a" text-anchor="middle" font-weight="700">Equip de</text>
+<text x="92" y="269" font-size="15" fill="#17313a" text-anchor="middle" font-weight="700">la Marta</text>
+<rect x="578" y="74" width="44" height="13" rx="2.5" fill="#6a3d9a"/><circle cx="614" cy="80.5" r="2.4" fill="#fff"/><rect x="584" y="79.2" width="16" height="2.6" fill="#fff"/>
+<rect x="578" y="89" width="44" height="13" rx="2.5" fill="#6a3d9a"/><circle cx="614" cy="95.5" r="2.4" fill="#fff"/><rect x="584" y="94.2" width="16" height="2.6" fill="#fff"/>
+<rect x="578" y="104" width="44" height="13" rx="2.5" fill="#6a3d9a"/><circle cx="614" cy="110.5" r="2.4" fill="#fff"/><rect x="584" y="109.2" width="16" height="2.6" fill="#fff"/>
+<text x="630" y="94" font-size="14" fill="#6a3d9a" text-anchor="start" font-weight="700">DNS</text>
+<text x="630" y="113" font-size="13" fill="#48606a" text-anchor="start" font-weight="400">al controlador</text>
+<rect x="578" y="188" width="44" height="13" rx="2.5" fill="#00695c"/><circle cx="614" cy="194.5" r="2.4" fill="#fff"/><rect x="584" y="193.2" width="16" height="2.6" fill="#fff"/>
+<rect x="578" y="203" width="44" height="13" rx="2.5" fill="#00695c"/><circle cx="614" cy="209.5" r="2.4" fill="#fff"/><rect x="584" y="208.2" width="16" height="2.6" fill="#fff"/>
+<rect x="578" y="218" width="44" height="13" rx="2.5" fill="#00695c"/><circle cx="614" cy="224.5" r="2.4" fill="#fff"/><rect x="584" y="223.2" width="16" height="2.6" fill="#fff"/>
+<text x="630" y="208" font-size="14" fill="#00695c" text-anchor="start" font-weight="700">Controlador de domini</text>
+<text x="630" y="227" font-size="13" fill="#48606a" text-anchor="start" font-weight="400">Kerberos</text>
+<rect x="578" y="302" width="44" height="13" rx="2.5" fill="#a34700"/><circle cx="614" cy="308.5" r="2.4" fill="#fff"/><rect x="584" y="307.2" width="16" height="2.6" fill="#fff"/>
+<rect x="578" y="317" width="44" height="13" rx="2.5" fill="#a34700"/><circle cx="614" cy="323.5" r="2.4" fill="#fff"/><rect x="584" y="322.2" width="16" height="2.6" fill="#fff"/>
+<rect x="578" y="332" width="44" height="13" rx="2.5" fill="#a34700"/><circle cx="614" cy="338.5" r="2.4" fill="#fff"/><rect x="584" y="337.2" width="16" height="2.6" fill="#fff"/>
+<text x="630" y="322" font-size="14" fill="#a34700" text-anchor="start" font-weight="700">Servidor de fitxers</text>
+<text x="630" y="341" font-size="13" fill="#48606a" text-anchor="start" font-weight="400">membre del domini</text>
+<polyline points="160,180 566,96" fill="none" stroke="#6a3d9a" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#f6a3d9a)" marker-start="url(#f6a3d9a)"/>
+<circle cx="262.4" cy="134.48275862068965" r="13" fill="#6a3d9a"/>
+<text x="262.4" y="139.48275862068965" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<rect x="276.0" y="122.58275862068965" width="208" height="23.8" rx="6" fill="#ffffff" stroke="#6a3d9a" stroke-width="1.2"/>
+<text x="380" y="139.38275862068966" font-size="14" fill="#6a3d9a" text-anchor="middle" font-weight="600">on hi ha un controlador?</text>
+<polyline points="160,200 566,190" fill="none" stroke="#00695c" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#f00695c)" marker-start="url(#f00695c)"/>
+<circle cx="240.89999999999998" cy="194.6305418719212" r="13" fill="#00695c"/>
+<text x="240.89999999999998" y="199.6305418719212" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<rect x="254.5" y="182.7305418719212" width="247" height="23.8" rx="6" fill="#ffffff" stroke="#00695c" stroke-width="1.2"/>
+<text x="378" y="199.5305418719212" font-size="14" fill="#00695c" text-anchor="middle" font-weight="600">soc la Marta → tiquet inicial</text>
+<polyline points="160,220 566,232" fill="none" stroke="#00695c" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#f00695c)" marker-start="url(#f00695c)"/>
+<circle cx="272.1" cy="226.44334975369458" r="13" fill="#00695c"/>
+<text x="272.1" y="231.44334975369458" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<rect x="286.0" y="214.54334975369457" width="184" height="23.8" rx="6" fill="#ffffff" stroke="#00695c" stroke-width="1.2"/>
+<text x="378" y="231.34334975369458" font-size="14" fill="#00695c" text-anchor="middle" font-weight="600">tiquet per al fitxer?</text>
+<polyline points="160,242 566,324" fill="none" stroke="#a34700" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#fa34700)" marker-start="url(#fa34700)"/>
+<circle cx="281.9" cy="286.4334975369458" r="13" fill="#a34700"/>
+<text x="281.9" y="291.4334975369458" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="700">4</text>
+<rect x="296.0" y="274.53349753694584" width="168" height="23.8" rx="6" fill="#ffffff" stroke="#a34700" stroke-width="1.2"/>
+<text x="380" y="291.3334975369458" font-size="14" fill="#a34700" text-anchor="middle" font-weight="600">aquí tens el tiquet</text>
+<rect x="28" y="372" width="744" height="62" rx="8" fill="#f1f5f6" stroke="#c3d0d4" stroke-width="1.5"/>
+<text x="44" y="396" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">Sense DNS no es troba el controlador: és el primer que es mira quan un equip no entra al domini.</text>
+<text x="44" y="418" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">Els tiquets porten l&#x27;hora. Amb més de cinc minuts de diferència entre rellotges, es rebutgen.</text>
+</svg>

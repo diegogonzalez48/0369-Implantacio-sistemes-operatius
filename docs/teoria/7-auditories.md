@@ -158,10 +158,7 @@ Controlar equips de treball afecta la **intimitat** de les persones. A grans tre
 
 Per auditar fitxers calen **les dues**:
 
-```text
- 1. Directiva d'auditoria: «Sistema de fitxers» activada      (què sap registrar l'equip)
- 2. SACL a la carpeta: qui i quina acció                      (sobre què)
-```
+[![Directiva d'auditoria i SACL de la carpeta: només amb totes dues surt l'esdeveniment 4663](../assets/images/auditoria-dues-condicions.svg){ width="800" loading=lazy }](../assets/images/auditoria-dues-condicions.svg)
 
 Amb una de sola, no surt res. És l'error més freqüent.
 

@@ -104,6 +104,8 @@ Un **domini** és un conjunt d'equips, usuaris i regles que comparteixen el mate
 
 ### Com s'entra
 
+[![L'equip troba el controlador pel DNS, rep un tiquet i amb aquest en demana un per a cada servei](../assets/images/entrar-domini.svg){ width="800" loading=lazy }](../assets/images/entrar-domini.svg)
+
 1. L'equip pregunta al **DNS** on hi ha un controlador (registre SRV `_ldap._tcp.dc._msdcs.…`).
 2. L'usuari demana a **Kerberos** un tiquet, demostrant que sap la contrasenya sense enviar-la.
 3. Amb aquest tiquet en demana un per a cada servei. No torna a escriure la contrasenya.

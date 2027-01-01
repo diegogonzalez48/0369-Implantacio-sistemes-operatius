@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" role="img" aria-labelledby="t d" font-family="'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">Dues portes, i mana la més estreta</title>
+<desc id="d">Per la xarxa cal passar el permís de compartició i el permís del sistema de fitxers. Amb compartició Canviar i NTFS Lectura, el resultat és Lectura. Des del mateix servidor només compta el permís del sistema de fitxers.</desc>
+<defs><marker id="f17313a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17313a"/></marker></defs>
+<rect x="1" y="1" width="798" height="408" rx="14" fill="#ffffff" stroke="#c3d0d4"/>
+<text x="28" y="40" font-size="21" font-weight="700" fill="#00695c">Dues portes, i mana la més estreta</text>
+<text x="28" y="76" font-size="16" fill="#00695c" text-anchor="start" font-weight="700">Per la xarxa</text>
+<rect x="60" y="165" width="40" height="27" rx="3" fill="#0b57a4"/><rect x="64" y="169" width="32" height="19" fill="#fff"/><path d="M76 192h8v5h7v4h-22v-4h7z" fill="#0b57a4"/>
+<text x="80" y="226" font-size="14" fill="#17313a" text-anchor="middle" font-weight="600">Client</text>
+<rect x="218" y="122" width="104" height="120" rx="6" fill="#e3eefa" stroke="#0b57a4" stroke-width="2"/>
+<rect x="244" y="142" width="52" height="100" rx="3" fill="#ffffff" stroke="#0b57a4" stroke-width="2"/>
+<text x="270" y="110" font-size="14" fill="#0b57a4" text-anchor="middle" font-weight="700">Compartició</text>
+<text x="270" y="264" font-size="15" fill="#0b57a4" text-anchor="middle" font-weight="700">Canviar</text>
+<rect x="428" y="122" width="104" height="120" rx="6" fill="#fdeedd" stroke="#a34700" stroke-width="2"/>
+<rect x="454" y="190" width="52" height="52" rx="3" fill="#ffffff" stroke="#a34700" stroke-width="2"/>
+<text x="480" y="110" font-size="14" fill="#a34700" text-anchor="middle" font-weight="700">NTFS o POSIX</text>
+<text x="480" y="264" font-size="15" fill="#a34700" text-anchor="middle" font-weight="700">Lectura</text>
+<path d="M676 177h19l9 9v29h-28z" fill="#ffffff" stroke="#00695c" stroke-width="2"/><path d="M682 192h16m-16 7h16m-16 7h10" stroke="#00695c" stroke-width="2"/>
+<text x="690" y="240" font-size="13" fill="#48606a" text-anchor="middle" font-weight="400">Resultat:</text>
+<text x="690" y="260" font-size="17" fill="#00695c" text-anchor="middle" font-weight="700">Lectura</text>
+<polyline points="112,214 214,214" fill="none" stroke="#17313a" stroke-width="3" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<polyline points="326,214 424,214" fill="none" stroke="#17313a" stroke-width="3" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<polyline points="536,214 660,214" fill="none" stroke="#17313a" stroke-width="3" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="28" y="286" width="744" height="56" rx="12" fill="#f1f5f6" stroke="#48606a" stroke-width="1.6"/>
+<text x="42" y="309" font-size="15" fill="#48606a" text-anchor="start" font-weight="700">Al mateix servidor</text>
+<text x="44" y="330" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">Només hi ha la segona porta: el permís de compartició no hi compta.</text>
+<rect x="28" y="354" width="744" height="40" rx="8" fill="#f1f5f6" stroke="#c3d0d4" stroke-width="1.5"/>
+<text x="44" y="378" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">El més net: compartició àmplia i afinar només al sistema de fitxers. Així hi ha un sol lloc on mirar.</text>
+</svg>

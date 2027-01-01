@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 454" role="img" aria-labelledby="t d" font-family="'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">Del botó a la pantalla d&#x27;inici</title>
+<desc id="d">El firmware UEFI llegeix la partició EFI, carrega el gestor d&#x27;arrencada i aquest carrega el nucli. A Linux segueixen initramfs i systemd; a Windows, smss, wininit i services. Secure Boot comprova la signatura del carregador i del nucli.</desc>
+<defs><marker id="f17313a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#17313a"/></marker></defs>
+<rect x="1" y="1" width="798" height="452" rx="14" fill="#ffffff" stroke="#c3d0d4"/>
+<text x="28" y="40" font-size="21" font-weight="700" fill="#00695c">Del botó a la pantalla d&#x27;inici</text>
+<rect x="28.000000000000014" y="77.0" width="217.33333333333334" height="70" rx="9" fill="#f1f5f6" stroke="#48606a" stroke-width="1.8"/>
+<text x="136.66666666666669" y="108.25" font-size="15" fill="#48606a" text-anchor="middle" font-weight="700">Firmware UEFI</text>
+<text x="136.66666666666669" y="127.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">comprova el maquinari</text>
+<rect x="291.33333333333337" y="77.0" width="217.33333333333334" height="70" rx="9" fill="#e3eefa" stroke="#0b57a4" stroke-width="1.8"/>
+<text x="400.00000000000006" y="108.25" font-size="15" fill="#0b57a4" text-anchor="middle" font-weight="700">Partició EFI</text>
+<text x="400.00000000000006" y="127.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">FAT32, fitxers .efi</text>
+<polyline points="247.33333333333337,112 289.33333333333337,112" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="554.6666666666669" y="77.0" width="217.33333333333334" height="70" rx="9" fill="#f0e8f8" stroke="#6a3d9a" stroke-width="1.8"/>
+<text x="663.3333333333335" y="108.25" font-size="15" fill="#6a3d9a" text-anchor="middle" font-weight="700">Gestor</text>
+<text x="663.3333333333335" y="127.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">tria el sistema</text>
+<polyline points="510.66666666666674,112 552.6666666666669,112" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<polyline points="663.3333333333335,149 663.3333333333335,168 83,168 83,188" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<text x="400" y="162" font-size="13" fill="#48606a" text-anchor="middle" font-weight="400">un sistema o l&#x27;altre</text>
+<rect x="28" y="192" width="110" height="72" rx="9" fill="#00695c" stroke="#00695c" stroke-width="1.5"/>
+<text x="83" y="226" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="700">Linux</text>
+<text x="83" y="246" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace">GRUB</text>
+<polyline points="140,228 162,228" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="166.0" y="197.0" width="132.0" height="62" rx="9" fill="#e0f2f0" stroke="#00695c" stroke-width="1.8"/>
+<text x="232.0" y="233.25" font-size="15" fill="#00695c" text-anchor="middle" font-weight="700">Nucli</text>
+<rect x="324.0" y="197.0" width="132.0" height="62" rx="9" fill="#e0f2f0" stroke="#00695c" stroke-width="1.8"/>
+<text x="390.0" y="224.25" font-size="15" fill="#00695c" text-anchor="middle" font-weight="700">initramfs</text>
+<text x="390.0" y="243.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">controladors</text>
+<polyline points="300.0,228 322.0,228" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="482.0" y="197.0" width="132.0" height="62" rx="9" fill="#e0f2f0" stroke="#00695c" stroke-width="1.8"/>
+<text x="548.0" y="224.25" font-size="15" fill="#00695c" text-anchor="middle" font-weight="700">systemd</text>
+<text x="548.0" y="243.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">primer procés</text>
+<polyline points="458.0,228 480.0,228" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="640.0" y="197.0" width="132.0" height="62" rx="9" fill="#e0f2f0" stroke="#00695c" stroke-width="1.8"/>
+<text x="706.0" y="224.25" font-size="15" fill="#00695c" text-anchor="middle" font-weight="700">Serveis</text>
+<text x="706.0" y="243.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">i inici de sessió</text>
+<polyline points="616.0,228 638.0,228" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="28" y="280" width="110" height="72" rx="9" fill="#0b57a4" stroke="#0b57a4" stroke-width="1.5"/>
+<text x="83" y="314" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="700">Windows</text>
+<text x="83" y="334" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace">bootmgfw</text>
+<polyline points="140,316 162,316" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="166.0" y="285.0" width="132.0" height="62" rx="9" fill="#e3eefa" stroke="#0b57a4" stroke-width="1.8"/>
+<text x="232.0" y="321.25" font-size="15" fill="#0b57a4" text-anchor="middle" font-weight="700">Nucli</text>
+<rect x="324.0" y="285.0" width="132.0" height="62" rx="9" fill="#e3eefa" stroke="#0b57a4" stroke-width="1.8"/>
+<text x="390.0" y="321.25" font-size="15" fill="#0b57a4" text-anchor="middle" font-weight="700">smss</text>
+<polyline points="300.0,316 322.0,316" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="482.0" y="285.0" width="132.0" height="62" rx="9" fill="#e3eefa" stroke="#0b57a4" stroke-width="1.8"/>
+<text x="548.0" y="321.25" font-size="15" fill="#0b57a4" text-anchor="middle" font-weight="700">wininit</text>
+<polyline points="458.0,316 480.0,316" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="640.0" y="285.0" width="132.0" height="62" rx="9" fill="#e3eefa" stroke="#0b57a4" stroke-width="1.8"/>
+<text x="706.0" y="312.25" font-size="15" fill="#0b57a4" text-anchor="middle" font-weight="700">services</text>
+<text x="706.0" y="331.25" font-size="13" fill="#17313a" text-anchor="middle" font-weight="400">i inici de sessió</text>
+<polyline points="616.0,316 638.0,316" fill="none" stroke="#17313a" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#f17313a)"/>
+<rect x="28" y="364" width="744" height="84" rx="8" fill="#f1f5f6" stroke="#c3d0d4" stroke-width="1.5"/>
+<text x="44" y="388" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">Secure Boot només deixa passar carregadors signats per algú de confiança.</text>
+<text x="44" y="410" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">«No bootable device»: el problema és abans del gestor (disc, ordre d&#x27;arrencada o partició EFI).</text>
+<text x="44" y="432" font-size="14" fill="#17313a" text-anchor="start" font-weight="400">Si surt el menú i falla després, és el sistema.</text>
+</svg>
