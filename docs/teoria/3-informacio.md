@@ -247,6 +247,8 @@ A Windows, la lletra es canvia amb *Administració de discos* o `Set-Partition -
 
 ### Discos i volums
 
+[![Discos, grup de volums, volums lògics, sistema de fitxers i carpeta, un damunt de l'altre](../assets/images/capes-disc.svg){ width="800" loading=lazy }](../assets/images/capes-disc.svg)
+
 | | Bàsic / particions | Gestor de volums |
 | --- | --- | --- |
 | Linux | Particions GPT | **LVM** |

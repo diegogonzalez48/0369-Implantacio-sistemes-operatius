@@ -83,6 +83,8 @@ w32tm /config /manualpeerlist:"0.es.pool.ntp.org 1.es.pool.ntp.org" /syncfromfla
 
 ## 3. Llegir l'arbre
 
+[![El domini empresa.lab amb les unitats Usuaris, Grups i Equips, i el nom complet d'un compte](assets/images/arbre-domini.svg){ width="800" loading=lazy }](assets/images/arbre-domini.svg)
+
 Obre `ldp.exe`, connecta't a `dc01` i identifica-t'hi. O des de `srv01`:
 
 ```bash

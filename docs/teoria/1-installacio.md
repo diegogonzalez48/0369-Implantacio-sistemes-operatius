@@ -165,12 +165,7 @@ Un **gestor d'arrencada** és el programa que el firmware executa i que carrega 
 
 ### Del botó al sistema
 
-```text
- firmware UEFI ─► partició EFI ─► gestor d'arrencada ─► nucli ─► primer procés ─► serveis
-                  (FAT32)         GRUB / bootmgfw        │
-                                                         └─ Linux: initramfs ─► systemd
-                                                            Windows: smss ─► wininit, services
-```
+[![UEFI, partició EFI i gestor; després nucli, initramfs i systemd a Linux, o nucli, smss, wininit i services a Windows](../assets/images/del-boto-al-sistema.svg){ width="800" loading=lazy }](../assets/images/del-boto-al-sistema.svg)
 
 | | BIOS antiga | UEFI |
 | --- | --- | --- |

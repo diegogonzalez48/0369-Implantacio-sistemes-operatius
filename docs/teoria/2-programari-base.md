@@ -187,14 +187,7 @@ A IPv6, l'equip sol fer-se l'adreça sol (**SLAAC**) a partir del prefix que anu
 
 ### Diagnosticar per capes
 
-```text
- 1. Cable o Wi-Fi?      ip link           (UP? DOWN?)
- 2. Tinc adreça?        ip address        (169.254? cap?)
- 3. Passarel·la?        ping 192.0.2.1
- 4. Internet?           ping 9.9.9.9
- 5. Noms?               resolvectl query example.org
- 6. El servei?          nc -vz example.org 443
-```
+[![Sis preguntes en ordre: enllaç, adreça, passarel·la, internet, noms i servei, amb l'ordre que les respon](../assets/images/diagnosi-capes.svg){ width="800" loading=lazy }](../assets/images/diagnosi-capes.svg)
 
 El primer pas que falla és on és el problema. Si el 4 va bé i el 5 no, és el DNS: no cal tocar res més.
 
